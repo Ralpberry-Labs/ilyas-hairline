@@ -32,7 +32,7 @@ const captureSrc = source
   .replace(/\ninit\(\)\s*$/, '\n'+insert+'\ninit()');
 const bundled = require('esbuild').buildSync({
   stdin: {contents: captureSrc, resolveDir: path.join(root,'src')},
-  bundle: true, write: false,
+  bundle: true, write: false, loader:{'.bin':'binary','.mp3':'binary','.jpg':'dataurl'},
 }).outputFiles[0].text;
 let html = fs.readFileSync(path.join(root,'src/index.html'), 'utf8');
 for (const [placeholder, file] of Object.entries({PHOTO:'sheet.png',MODEL:'head.bin',SCULPT:'sculpt.bin',REGISTRATION:'calibrated.bin'})) {

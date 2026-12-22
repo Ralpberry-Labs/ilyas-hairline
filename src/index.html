@@ -9,15 +9,60 @@ button,nav,#styles,#hint{border:none;background:#fffbee;color:inherit;box-shadow
 @media(max-width:700px),(max-height:650px){header{top:18px;left:5%;right:5%}strong{font-size:29px;letter-spacing:-1.6px}i{width:16px;height:24px}#reset{padding:9px 13px;font-size:13px}nav button{width:min(21vw,90px);font-size:12px}nav svg{width:44px;height:39px}.turn{padding:10px}#left{right:86%}#right{left:86%}#hint{font-size:12px}#dock{bottom:3%}#styles button{padding:9px}}
 footer{position:absolute;bottom:2.5%;right:3%;font-size:11px;font-weight:500;display:flex;gap:8px;align-items:center;color:#e3f2e9;background:#102d2cdd;padding:6px 10px;border-radius:12px}
 footer a{color:#fffbee} @media(max-width:950px){footer{bottom:1%;right:50%;transform:translateX(50%);white-space:nowrap}#dock{bottom:6%}}
+
+header .header-actions{display:flex;align-items:center;gap:8px}
+#sound{padding:10px;width:42px;height:42px}
+#sound .muted-line{display:none}
+#sound[aria-pressed="true"] .muted-line{display:block}
+#sound[aria-pressed="true"] .sound-wave{display:none}
+#share-nudge{position:absolute;right:3%;top:24%;width:214px;padding:10px;color:#133a34;background:#fffbed;
+  border:1px solid #c4d7c9;border-radius:18px;box-shadow:0 10px 28px #15383234;z-index:1}
+#share-heading{display:flex;justify-content:space-between;align-items:center;gap:5px}
+#share-open{background:transparent;box-shadow:none;text-align:left;justify-content:flex-start;padding:6px;font-size:14px}
+#share-hide{padding:2px 6px;font-size:21px;background:transparent;box-shadow:none}
+#share-actions{padding:0 4px 4px;display:grid;gap:8px}
+#share-note{font-size:12px;font-weight:400;margin:0 0 2px;line-height:1.4}
+#share-x,#share-photo{padding:8px 10px;min-height:34px;border-radius:8px;font-size:13px;text-align:center;box-shadow:none}
+#share-x{background:#143b36;color:#fffbed;text-decoration:none;font-weight:700}
+#share-photo{border:1px solid #c3d3c4;background:transparent}
+#share-x:focus-visible,#share-nudge button:focus-visible{outline:2px solid #176b5b;outline-offset:2px}
+@media(max-width:960px),(max-height:650px){
+  header .header-actions{gap:2px}
+  #sound{padding:6px;width:32px;height:32px}
+  #share-nudge{right:4%;top:auto;bottom:27%;width:min(215px,59vw)}
+  #share-nudge:has(#share-actions[hidden]){width:auto;padding:2px 6px}
+}
+@media(max-width:375px){strong{font-size:24px}}
+
+#styles{flex-wrap:wrap;max-width:min(680px,94vw);border-radius:19px;width:max-content}
+#styles button{white-space:nowrap}
+header strong,#reset{white-space:nowrap}
+@media(max-width:700px),(max-height:650px){header strong{font-size:clamp(20px,5.8vw,27px)}#reset{font-size:12px;padding:9px}#styles button{padding:7px 8px;font-size:11px}}
+#reaction-caption{position:absolute;bottom:27%;left:50%;transform:translateX(-50%);max-width:88vw;
+ padding:8px 15px;border-radius:10px;background:#102c29e0;color:#fff9ee;text-align:center;
+ box-shadow:0 4px 18px #102c2955;font-size:clamp(13px,2.2vw,17px);pointer-events:none;z-index:2;white-space:nowrap}
+@media(max-width:760px){#reaction-caption{bottom:34%}}
+#chair-picker{position:absolute;top:104px;left:3%;z-index:2;display:grid;gap:5px;font-size:12px}
+#characters{appearance:auto;padding:9px 12px;color:#123935;background:#fffbee;border:1px solid #ccd9c7;border-radius:12px;font:600 14px Arial;touch-action:auto}
+#chair-status{max-width:180px;font-size:11px}
+@media(max-width:700px){#chair-picker{top:73px;left:5%;display:flex;align-items:center}#characters{padding:5px 7px;font-size:12px}#chair-picker label{display:none}#chair-status{display:none}}
 </style>
-<body><canvas></canvas><header><strong><i></i>Ilya’s Hairline</strong><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg>Reset hair</button></header>
+<body><canvas></canvas><header><strong><i></i>Ilya’s Hairline</strong><div class="header-actions"><button id="sound" aria-label="Mute reactions" aria-pressed="false" title="Mute reactions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-wave" d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/><path class="muted-line" d="m16 10 5 5m0-5-5 5"/></svg></button><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg>Reset hair</button></div></header><div id="chair-picker"><label for="characters">In the chair</label>
+<select id="characters" aria-label="Choose character"><option value="0">Ilya Sutskever</option><option value="1">Jeff Bezos</option><option value="2">Marc Andreessen</option><option value="3">Satya Nadella</option></select>
+<output id="chair-status" aria-live="polite"></output></div>
 <button id="left" class="turn" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></button>
 <button id="right" class="turn" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg></button>
 <div id="dock"><div id="hint">Drag the shaver over his hair</div>
-<div id="styles" hidden><button>Natural</button><button>Copper</button><button>Curls</button><button>Punk</button><button>Shaved</button></div>
+<div id="styles" hidden><button>Natural</button><button>Copper</button><button>Curls</button><button>Punk</button><button>Shaved</button><button>Taper fade</button><button>Side part</button><button>Loose waves</button><button>Silver</button><button>Crew cut</button></div>
 <nav>
 <button id="shave" class="on"><svg viewBox="0 0 64 60"><g transform="rotate(30 32 30)"><path fill="#e84f37" d="M17 13h30l-5 36q-1 7-10 7t-10-7Z"/><path fill="#ccd9d8" d="M15 4h34v12H15z"/><path d="M21 4v5m6-5v5m5-5v5m5-5v5m6-5v5M19 21h26"/><rect x="29" y="27" width="6" height="13" rx="3" fill="#fff"/></g></svg>Shaver</button>
 <button id="cut"><svg viewBox="0 0 64 60"><path fill="#dce8e7" d="M21 42 42 5q4 7-15 40ZM40 43 19 5q-3 9 15 41Z"/><g fill="#ffb344"><circle cx="19" cy="46" r="10"/><circle cx="43" cy="46" r="10"/></g><circle cx="19" cy="46" r="5"/><circle cx="43" cy="46" r="5"/><circle cx="31" cy="31" r="2"/></svg>Scissors</button>
 <button id="touch"><svg viewBox="0 0 64 60"><path fill="#ffbf8f" d="M21 32V10q4-9 9 0v16-7q5-7 9 1v7-5q5-6 9 1v8-4q5-5 8 2v10q-2 11-8 16H25L8 34q-1-8 7-5l6 6Z"/><path d="M9 10l4 4m-9 6h7M15 3l1 3"/></svg>Squish</button>
 <button id="wig"><svg viewBox="0 0 64 60"><path fill="#cb86eb" d="M5 48q4-5 3-21C8-4 56-4 56 27q-1 16 3 21-10 7-21 4 9-8 6-22-12 0-18-12 0 9-8 13-1 16 7 21-12 3-20-4Z"/><path d="M30 13q6 10 15 10M14 39l1 5m35-11v10"/></svg>Wigs</button>
-</nav></div><footer>Unofficial fan project <a href="launch.mp4" id="launch" hidden target="_blank" rel="noopener">Launch video</a></footer><img hidden id="ref" src="data:image/png;base64,PHOTO"><script type="application/octet-stream" id="model">MODEL</script><script type="application/octet-stream" id="sculpt">SCULPT</script><script type="application/octet-stream" id="projection">REGISTRATION</script><script>CODE</script></body></html>
+</nav></div><div id="reaction-caption" role="status" aria-live="polite" hidden>Wait. Please don’t cut my hair.</div><aside id="share-nudge" aria-label="Share this haircut" hidden>
+<div id="share-heading"><button id="share-open" aria-controls="share-actions" aria-expanded="false">Share my Ilya</button>
+<button id="share-hide" aria-label="Dismiss share prompt">×</button></div>
+<div id="share-actions" hidden><p id="share-note" aria-live="polite"></p>
+<a id="share-x" href="https://x.com/intent/tweet" target="_blank" rel="noopener">Share my Ilya on X</a>
+<button id="share-photo">Save snapshot</button></div>
+</aside><footer>Unofficial fan project <a href="launch.mp4" id="launch" hidden target="_blank" rel="noopener">Launch video</a></footer><img hidden id="ref" src="data:image/png;base64,PHOTO"><script type="application/octet-stream" id="model">MODEL</script><script type="application/octet-stream" id="sculpt">SCULPT</script><script type="application/octet-stream" id="projection">REGISTRATION</script><script>CODE</script></body></html>

@@ -6,6 +6,7 @@ const bundled = await build({
   entryPoints: ['src/app.js'],
   absWorkingDir: root.pathname,
   bundle: true,
+  loader: {'.bin': 'binary', '.mp3': 'binary', '.jpg': 'dataurl'},
   minify: true,
   legalComments: 'inline',
   write: false,

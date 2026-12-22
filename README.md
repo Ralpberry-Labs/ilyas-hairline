@@ -15,3 +15,13 @@ The model is a reconstruction from reference photographs and a generated charact
 ## Launch video
 
 The trailer shows gameplay captured from the actual WebGL scene. It uses original synthesized music and sound effects. To regenerate it, install the root dependencies and the separate dependencies in `trailer/`, then run `bash trailer/render.sh` with Chrome, FFmpeg and Python with NumPy installed.
+
+## Reactions and sharing
+
+Cutting and shaving can make Ilya duck, raise his hands and tear up. The sound control mutes reaction audio. The spoken line uses a synthetic voice.
+
+The hand surface is welded and uses a generated palm and dorsal reference sheet matched to the character. The supplied identity photos do not include his hands.
+
+After a hairstyle change, the share prompt opens an editable X draft. The link restores the style and an approximate cut pattern on a 64 × 24 scalp grid. Save a snapshot to attach the exact appearance to a post.
+
+The chair picker includes Ilya Sutskever, Jeff Bezos, Marc Andreessen, and Satya Nadella. Guest heads load on demand from separate fitted meshes and texture turnarounds. Each guest keeps their own current haircut while you switch chairs. Guest assets require serving the build over HTTP.
