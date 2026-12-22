@@ -46,6 +46,7 @@ const activeCharacter={value:0}
 const characterNames=['Ilya Sutskever','Jeff Bezos','Marc Andreessen','Satya Nadella']
 const characterKeys=['ilya','jeff','marc','satya']
 const chair=document.querySelector('#characters')
+const chairStatus=document.querySelector('#chair-status')
 const edits=new Map()
 let currentCharacter=0
 let initialAssets,activeSkin
@@ -279,6 +280,8 @@ if(fromShare&&!fromShare.character){
   makeHair(fromShare.lengths)
   updateStyleButtons()
 }else makeHair()
+chair.disabled=false
+chairStatus.textContent=""
 requestAnimationFrame(frame)
 if(fromShare?.character)switchCharacter(fromShare.character,fromShare)
 }
@@ -477,21 +480,29 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{select(b.id);i
 const characterCache=new Map()
 async function switchCharacter(index, incoming){
  if(!initialAssets||index<0||index>=characterKeys.length)return
- if(index===currentCharacter && !incoming)return
+ if(index===currentCharacter && !incoming && chair.getAttribute('aria-busy')!=='true')return
  const selection=++switchNumber
- chair.disabled=true
+ chairStatus.textContent='Loading '+characterNames[index]+'…'
+ chair.setAttribute('aria-busy','true')
  try{
   let data=initialAssets
   if(index){
-   const root='characters/'+characterKeys[index]+'/'
+   const key=characterKeys[index]
+   const root='characters/'+key+'/'
+   const embedded=document.getElementById('guest-'+key)
+   const files=embedded?JSON.parse(embedded.textContent):null
+   const url=(filename,type)=>files?'data:'+type+';base64,'+files[filename]:root+filename
    if(!characterCache.has(index)){
     const file=async filename=>{
-     const response=await fetch(root+filename)
+     const response=await fetch(url(filename,'application/octet-stream'),{signal:AbortSignal.timeout(15000)})
      if(!response.ok)throw new Error('Character file unavailable')
      return new Int16Array(await response.arrayBuffer())
     }
     const [fitted,registered,atlas]=await Promise.all([
-     file('shape.bin'),file('projection.bin'),new T.TextureLoader().loadAsync(root+'sheet.jpg')
+     file('shape.bin'),file('projection.bin'),fetch(url('sheet.jpg','image/jpeg'),{signal:AbortSignal.timeout(15000)}).then(async response=>{
+      if(!response.ok)throw new Error('Portrait unavailable')
+      return new T.Texture(await createImageBitmap(await response.blob()))
+     })
     ])
     atlas.flipY=false;atlas.needsUpdate=true
     if(fitted.length!==initialAssets.fitted.length||registered.length!==initialAssets.registered.length)throw new Error('Wrong mesh size')
@@ -530,11 +541,12 @@ async function switchCharacter(index, incoming){
   chair.value=String(index)
   document.querySelector('#chair-status').textContent=characterNames[index]+' is in the chair.'
  }catch(error){
+  if(selection!==switchNumber)return
   document.querySelector('#chair-status').textContent='This character couldn’t load. Try again.'
   chair.value=String(currentCharacter)
   console.error(error)
  }finally{
-  if(selection===switchNumber)chair.disabled=false
+  if(selection===switchNumber)chair.removeAttribute('aria-busy')
  }
 }
 chair.onchange=()=>void switchCharacter(Number(chair.value))

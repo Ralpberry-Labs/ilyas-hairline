@@ -28,3 +28,20 @@ await mkdir(new URL('dist/', root), {recursive: true});
 await cp(new URL('public/', root), new URL('dist/', root), {recursive: true});
 await writeFile(new URL('dist/index.html', root), html);
 console.log('Built dist/index.html');
+const offlineIndex = process.argv.indexOf('--offline');
+if (offlineIndex !== -1) {
+  const destination = process.argv[offlineIndex + 1];
+  if (!destination) throw new Error('Provide an output path after --offline');
+  const blocks = [];
+  for (const key of ['jeff','marc','satya']) {
+    const data = {};
+    for (const filename of ['shape.bin','projection.bin','sheet.jpg']) {
+      data[filename] = (await readFile(new URL('public/characters/' + key + '/' + filename, root))).toString('base64');
+    }
+    blocks.push('<script type="application/json" id="guest-' + key + '">' + JSON.stringify(data) + '</script>');
+  }
+  // Guest data must be available before the application script starts.
+  html = html.replace('<script type="application/octet-stream" id="model">', blocks.join('') + '<script type="application/octet-stream" id="model">');
+  html = html.replace('href="launch.mp4"', 'href="https://ilyas-hairline.pages.dev/launch.mp4"');
+  await writeFile(destination, html);
+}

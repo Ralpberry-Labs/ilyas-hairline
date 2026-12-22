@@ -45,11 +45,11 @@ header strong,#reset{white-space:nowrap}
 #chair-picker{position:absolute;top:104px;left:3%;z-index:2;display:grid;gap:5px;font-size:12px}
 #characters{appearance:auto;padding:9px 12px;color:#123935;background:#fffbee;border:1px solid #ccd9c7;border-radius:12px;font:600 14px Arial;touch-action:auto}
 #chair-status{max-width:180px;font-size:11px}
-@media(max-width:700px){#chair-picker{top:73px;left:5%;display:flex;align-items:center}#characters{padding:5px 7px;font-size:12px}#chair-picker label{display:none}#chair-status{display:none}}
+@media(max-width:700px){#chair-picker{top:73px;left:5%;display:flex;align-items:center}#characters{padding:5px 7px;font-size:12px}#chair-picker label{display:none}#chair-status{max-width:135px;background:#fffbee;padding:3px;border-radius:5px;color:#123935}#chair-status:empty{display:none}}
 </style>
 <body><canvas></canvas><header><strong><i></i>Ilya’s Hairline</strong><div class="header-actions"><button id="sound" aria-label="Mute reactions" aria-pressed="false" title="Mute reactions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-wave" d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/><path class="muted-line" d="m16 10 5 5m0-5-5 5"/></svg></button><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg>Reset hair</button></div></header><div id="chair-picker"><label for="characters">In the chair</label>
-<select id="characters" aria-label="Choose character"><option value="0">Ilya Sutskever</option><option value="1">Jeff Bezos</option><option value="2">Marc Andreessen</option><option value="3">Satya Nadella</option></select>
-<output id="chair-status" aria-live="polite"></output></div>
+<select disabled id="characters" aria-label="Choose character"><option value="0">Ilya Sutskever</option><option value="1">Jeff Bezos</option><option value="2">Marc Andreessen</option><option value="3">Satya Nadella</option></select>
+<output id="chair-status" aria-live="polite">Loading the chair…</output></div>
 <button id="left" class="turn" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg></button>
 <button id="right" class="turn" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg></button>
 <div id="dock"><div id="hint">Drag the shaver over his hair</div>
