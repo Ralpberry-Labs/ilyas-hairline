@@ -1,8 +1,6 @@
-import { createRequire } from 'node:module';
 import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 import { build } from 'esbuild';
 
-const require = createRequire(import.meta.url);
 const root = new URL('./', import.meta.url);
 const bundled = await build({
   entryPoints: ['src/app.js'],
@@ -14,6 +12,12 @@ const bundled = await build({
 });
 const entries = {PHOTO: 'sheet.png', MODEL: 'head.bin', SCULPT: 'sculpt.bin', REGISTRATION: 'calibrated.bin'};
 let html = await readFile(new URL('src/index.html', root), 'utf8');
+try {
+  const video = await readFile(new URL('public/launch.mp4', root));
+  if (video.length) html = html.replace('id="launch" hidden', 'id="launch"');
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 for (const [placeholder, filename] of Object.entries(entries)) {
   const buffer = await readFile(new URL('src/assets/' + filename, root));
   html = html.replace(placeholder, buffer.toString('base64'));

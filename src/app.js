@@ -139,8 +139,8 @@ void main(){
  vec3 C=detail(view>=0.?S:opposite);
  float facing=cos(turn);
  float a=abs(view);
- float mid=soft(.13,.66,a)*soft(.962,.73,a);
- float side=soft(.715,.97,a);
+ float mid=soft(.26,.64,a)*soft(.962,.73,a);
+ float side=soft(.758,.98,a);
  vec3 base=mix(mix(A,C,mid),B,side);
  // Blend the less visible temple into the adjacent view on large turns.
  float hidden=soft(.09,-.46,facing);
