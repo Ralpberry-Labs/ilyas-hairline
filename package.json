@@ -1,0 +1,17 @@
+{
+  "name": "ilyas-hairline",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node build.mjs",
+    "deploy": "npm run build && wrangler pages deploy dist --project-name ilyas-hairline --branch main"
+  },
+  "private": true,
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "wrangler": "4.176.2"
+  }
+}
