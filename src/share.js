@@ -40,8 +40,18 @@ function encodeCut(style, strands, character, beard) {
   return btoa(String.fromCharCode(...packed)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 
+const SAVED='hairline-last-cut';
 export function loadSharedCut() {
-  const encoded=new URLSearchParams(location.hash.slice(1)).get('cut');
+  return decodeCut(new URLSearchParams(location.hash.slice(1)).get('cut'));
+}
+// The last chair, style and cut, kept in this browser so a refresh comes back to them.
+export function loadSavedCut() {
+  try{return decodeCut(localStorage.getItem(SAVED));}catch{return null;}
+}
+export function saveCut({style,strands,beard,character}) {
+  try{localStorage.setItem(SAVED,encodeCut(style,strands,character,beard));}catch{}
+}
+function decodeCut(encoded) {
   if(!encoded || !/^[A-Za-z0-9_-]{4,3200}$/.test(encoded))return null;
   try {
     const bytes=Uint8Array.from(atob(encoded.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));

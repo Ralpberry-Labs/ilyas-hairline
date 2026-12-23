@@ -2,7 +2,7 @@ let cuts=[[0,488],[27,486],[50,479],[67,462],[80,445],[94,422],[109,391],[122,36
 import * as T from 'three'
 import {isShortStyle, styles, styleZoom} from './groom.js'
 import {createActing} from './acting.js'
-import {bindShare, capturePortrait, haircutCell, loadSharedCut} from './share.js'
+import {bindShare, capturePortrait, haircutCell, loadSharedCut, loadSavedCut, saveCut} from './share.js'
 import {expression as strandMotion, growBeard, shavedSkin} from './beard.js'
 import {unpackMesh, unzip} from './pack.js'
 import beardPack from './assets/beard.bin'
@@ -290,7 +290,7 @@ for(let j=0;j<=rows;j++)for(let i=0;i<cols;i++){
 geometry.setAttribute("reverseMid",new T.BufferAttribute(reverseUV,2))
 initialAssets={fitted,registered,atlas,whiskers:ilyaBeard,bareSkin:skinTexture(bareImage)}
 wearBeard(0,initialAssets)
-const fromShare=loadSharedCut()
+const fromShare=loadSharedCut()??loadSavedCut()??{character:4}
 if(fromShare&&!fromShare.character){
   style=fromShare.style
   makeHair(fromShare.lengths)
@@ -487,7 +487,7 @@ hit+=facial.hits
 if(!whiskerMat.has(currentCharacter))whiskerMat.set(currentCharacter,mat(beard.look.debris))
 for(let i=0;i<min(9,facial.hits/40);i++)drop(mouse.x+(R()-.5)*radius*1.5,mouse.y+(R()-.5)*radius*1.5,whiskerMat.get(currentCharacter),beard.look.bit*(.6+.6*R()))
 }}
-if(hit){react=.65;shareUI.changed();acting.react(mouse.x,mode==='cut'?.90:.63)}}
+if(hit){react=.65;shareUI.changed();remember();acting.react(mouse.x,mode==='cut'?.90:.63)}}
 function size(){
 let w=innerWidth,h=innerHeight
 renderer.setPixelRatio(min(devicePixelRatio,2));renderer.setSize(w,h,false)
@@ -593,6 +593,7 @@ async function switchCharacter(index, incoming){
   yaw=0
   chair.value=String(index)
   document.querySelector('#chair-status').textContent=characterNames[index]+' is in the chair.'
+  remember()
  }catch(error){
   if(selection!==switchNumber)return
   document.querySelector('#chair-status').textContent='This character couldn’t load. Try again.'
@@ -614,8 +615,10 @@ chair.onchange=()=>void switchCharacter(Number(chair.value))
 function updateStyleButtons(){
  document.querySelectorAll('#styles button').forEach((button,index)=>button.classList.toggle('on',index===style))
 }
+var rememberTimer
+function remember(){clearTimeout(rememberTimer);rememberTimer=setTimeout(()=>saveCut({style,strands:hairs,beard:beard?.cells(),character:currentCharacter}),400)}
 function change(i){
- style=i;makeHair();updateStyleButtons();shareUI.changed()
+ style=i;makeHair();updateStyleButtons();shareUI.changed();remember()
 }
 document.querySelectorAll('#styles button').forEach((b,i)=>b.onclick=()=>change(i))
 $('#reset').onclick=()=>{beard?.restore();change(defaultStyle(currentCharacter));yaw=0;for(let m of debris)scene.remove(m);debris=[];acting.reset();shareUI.reset();select('shave')}
