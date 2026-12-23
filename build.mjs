@@ -6,7 +6,7 @@ const bundled = await build({
   entryPoints: ['src/app.js'],
   absWorkingDir: root.pathname,
   bundle: true,
-  loader: {'.bin': 'binary', '.mp3': 'binary', '.jpg': 'dataurl'},
+  loader: {'.bin': 'binary', '.mp3': 'binary', '.jpg': 'dataurl', '.webp': 'dataurl'},
   minify: true,
   legalComments: 'inline',
   write: false,
@@ -35,7 +35,7 @@ if (offlineIndex !== -1) {
   const blocks = [];
   for (const key of ['jeff','marc','satya']) {
     const data = {};
-    for (const filename of ['shape.bin','projection.bin','sheet.jpg']) {
+    for (const filename of ['shape.bin','projection.bin','sheet.jpg','beard.bin','shaved.webp']) {
       data[filename] = (await readFile(new URL('public/characters/' + key + '/' + filename, root))).toString('base64');
     }
     blocks.push('<script type="application/json" id="guest-' + key + '">' + JSON.stringify(data) + '</script>');

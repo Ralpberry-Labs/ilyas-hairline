@@ -3,6 +3,9 @@ import * as T from 'three'
 import {isShortStyle, styles, styleZoom} from './groom.js'
 import {createActing} from './acting.js'
 import {bindShare, capturePortrait, haircutCell, loadSharedCut} from './share.js'
+import {expression as strandMotion, growBeard, shavedSkin} from './beard.js'
+import ilyaBeard from './assets/beard.bin'
+import ilyaShaved from './assets/shaved.webp'
 const $=s=>document.querySelector(s),canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000),V=T.Vector3,pi=Math.PI,{sin,cos,abs,sqrt,exp,pow,max,min,random:R}=Math,cl=x=>min(1,max(0,x)),mix=(a,b,t)=>a+(b-a)*t,g=(x,y)=>exp(-x*x-y*y)
 cam.position.z=2000
 function group(parent){let o=new T.Group;parent.add(o);return o}
@@ -49,7 +52,9 @@ const chair=document.querySelector('#characters')
 const chairStatus=document.querySelector('#chair-status')
 const edits=new Map()
 let currentCharacter=0
-let initialAssets,activeSkin
+let initialAssets,activeSkin,beard
+// A grown beard keeps its own cut, so it survives switching chairs and wigs.
+const beards=new Map()
 let switchNumber=0
 // Damped soft-tissue response. All hair and skin vertices use the same rest-space force field.
 const center=new V(),force=new V(),vel=new V(),ray=new T.Raycaster()
@@ -114,21 +119,37 @@ function updateScalp(){
  roots.needsUpdate=true
 }
 
+function wearBeard(index,data){
+ if(beard)beard.mesh.visible=false
+ if(!beards.has(index)){
+  const grown=growBeard(data.whiskers,data.fitted,index,tissue,deform)
+  head.add(grown.mesh);beards.set(index,grown)
+ }
+ beard=beards.get(index);beard.mesh.visible=true
+ activeSkin.uniforms.shaved.value=data.bareSkin
+ activeSkin.uniforms.shorn.value=beard.mask
+}
+function skinTexture(image){
+ const texture=new T.Texture(image)
+ texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.needsUpdate=true
+ return texture
+}
 async function init(){
 let images=['#ref'].map($)
-await Promise.all(images.map(im=>im.decode()))
+const bareImage=new Image;bareImage.src=ilyaShaved
+await Promise.all([...images,bareImage].map(im=>im.decode()))
 function tex(im){let m=new T.Texture(im);m.flipY=false;m.needsUpdate=true;return m}
 let [atlas]=images.map(tex)
 let skin=activeSkin=new T.ShaderMaterial({
 side:T.DoubleSide,
-uniforms:{...deform,roots:{value:roots},sheet:{value:atlas},turn,look,lid,faceActing,activeCharacter},
+uniforms:{...deform,roots:{value:roots},shaved:{value:null},shorn:{value:null},sheet:{value:atlas},turn,look,lid,faceActing,activeCharacter},
 vertexShader:tissue+`
 attribute vec2 frontXY,sideXY,refXY;
-attribute vec2 reverseMid;attribute vec3 rest;attribute vec4 anatomy;
+attribute vec2 reverseMid,gridXY;varying vec2 grid;attribute vec3 rest;attribute vec4 anatomy;
 varying vec2 F,S,R,opposite;
 varying vec3 P,N,world,undistorted; varying vec4 region;
 void main(){
-region=anatomy;opposite=reverseMid;F=frontXY;S=sideXY;R=refXY;
+grid=gridXY;region=anatomy;opposite=reverseMid;F=frontXY;S=sideXY;R=refXY;
 P=rest*vec3(1.,-1.,1.);N=normal;
 float anchored=smoothstep(456.,553.,P.y)*smoothstep(.08,.65,anatomy.w);
 world=mix((modelMatrix*vec4(compress(position),1.)).xyz,rest,anchored);
@@ -141,8 +162,9 @@ uniform float turn,lid,activeCharacter;uniform vec2 look;uniform vec3 faceActing
 varying vec2 F,S,R,opposite;
 varying vec3 P,N,world,undistorted; varying vec4 region;
 float soft(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
-vec3 detail(vec2 uv){return texture2D(sheet,uv/vec2(2172.,724.)).rgb;}
+${shavedSkin}
 void main(){
+ bare=bareSkin(P.z);
  float x=P.x,y=P.y,z=P.z,b=abs(x);
  float noise=fract(sin(dot(floor(vec2(atan(x,z)*390.,y*2.8)),vec2(12.9898,78.233)))*43758.5453)-.5;
  float view=sin(turn);
@@ -195,7 +217,7 @@ void main(){
 }
 `})
 // One wrapped grid from the crown down to the bottom of the collar.
-const cols=448, rows=284, seam=224, vertices=[], maps=[[],[],[],[]], ids=[]
+const cols=448, rows=284, seam=224, vertices=[], maps=[[],[],[],[]], ids=[], cells=[]
 const ease=t=>cl(t)**2*(3-2*cl(t))
 function readRow(a,y){
  let u=cl(.5+a/(2*pi))*W,v=cl((y-53)/438)*H,i=min(W-1,Math.floor(u)),j=min(H-1,Math.floor(v)),k=(i+j*(W+1))*9,l=k+9*(W+1)
@@ -240,7 +262,7 @@ for(let j=0;j<=rows;j++)for(let i=0;i<cols;i++){
  for(let l=0;l<6;l++)geo[3+l]=registered[n+l]/14
  vertices.push(x,-y,z)
  for(let m=0;m<3;m++)maps[m].push(geo[3+m*2],geo[4+m*2])
- maps[3].push(ex,ey,mask,throat)
+ maps[3].push(ex,ey,mask,throat);cells.push(i,j)
  let d=j*cols+i,e=j*cols+(i+1)%cols
  if(j){let c=j===1?0:d-cols;ids.push(c,d,e);if(j!==1)ids.push(c,e,e-cols)}
 }
@@ -251,6 +273,7 @@ face=mesh(head,geometry,skin)
 base=geometry.attributes.position.array.slice()
 geometry.setAttribute('rest',new T.BufferAttribute(base,3))
 ;['frontXY','sideXY','refXY','anatomy'].forEach((key,i)=>geometry.setAttribute(key,new T.Float32BufferAttribute(maps[i],i===3?4:2)))
+geometry.setAttribute('gridXY',new T.Float32BufferAttribute(cells,2))
 let reverseUV=new Float32Array(vertices.length/3*2)
 for(let j=0;j<=rows;j++)for(let i=0;i<cols;i++){
  let m=(j*cols+(cols-i)%cols)*6
@@ -258,26 +281,13 @@ for(let j=0;j<=rows;j++)for(let i=0;i<cols;i++){
  reverseUV[2*(j*cols+i)+1]=registered[m+3]/14
 }
 geometry.setAttribute("reverseMid",new T.BufferAttribute(reverseUV,2))
-let whiskers=[],tones=[]
-for(let i=0;i<8200;i++){
- let a=(R()-.5)*3.04,y=339+151*R(),p=surface(a,y),b=abs(p.x)
- if(y>471||p.z<6||y<355+43*g((b-58)/33,0)+57*g(b/36,0)||y<421&&b<68||y<388&&b<100)continue
- let shade=new T.Color(R()<.119?0xaaa297:0x291b15)
- let normal=surface(a+.003,y).sub(p).cross(surface(a,y-.4).sub(p)).normalize()
- let q=p.clone().addScaledVector(normal,1.1+R()*1.7)
- q.x+=R()*3-1.5;q.y-=1.8+R()*4
- whiskers.push(p.x,p.y,p.z,q.x,q.y,q.z)
- tones.push(shade.r,shade.g,shade.b,shade.r,shade.g,shade.b)
-}
-let fuzz=new T.BufferGeometry()
-fuzz.setAttribute('position',new T.Float32BufferAttribute(whiskers,3));fuzz.setAttribute('color',new T.Float32BufferAttribute(tones,3))
-let stubble=new T.LineSegments(fuzz,flexible(new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.14})))
-head.add(stubble);head.userData.stubble=stubble
-initialAssets={fitted,registered,atlas}
+initialAssets={fitted,registered,atlas,whiskers:ilyaBeard,bareSkin:skinTexture(bareImage)}
+wearBeard(0,initialAssets)
 const fromShare=loadSharedCut()
 if(fromShare&&!fromShare.character){
   style=fromShare.style
   makeHair(fromShare.lengths)
+  if(fromShare.beard)beard.load(fromShare.beard)
   updateStyleButtons()
 }else makeHair()
 chair.disabled=false
@@ -435,27 +445,42 @@ box(o,0,-24,0,7,51,5,steel);mesh(o,new T.TorusGeometry(17,4,12,40),gold,-s*8,-62
 oval(shears,0,-72,9,6,6,4,dark);shears.rotation.z=.69
 let debris=[],bit=new T.BoxGeometry(2,8,1),bitMat=palettes.map(c=>mat(c[1]??0x1b1614))
 const shareUI=bindShare({
- getState:()=>({style,strands:hairs,character:currentCharacter,name:characterNames[currentCharacter]}),
+ getState:()=>({style,strands:hairs,beard:beard?.cells(),character:currentCharacter,name:characterNames[currentCharacter]}),
  takePhoto:()=>capturePortrait(renderer,scene,cam,[razor,shears]),
 })
-let lastCut=0
+let lastCut=0,onBeard=false
+const whiskerMat=new Map()
+function drop(x,y,material,size=1){
+if(debris.length>=170)return
+let m=mesh(scene,bit,material,x,y,310);m.scale.setScalar(size);m.vel=new V(R()*180-90,R()*150,0);debris.push(m)}
 function trim(){
 let now=performance.now()
 if(mode==='cut'&&now-lastCut<240)return
 lastCut=now
-if(!hairMesh)return;let attr=hairMesh.geometry.attributes.position,tmp=new V(),hit=0
+let hit=0,radius=mode==='cut'?48:40
+if(hairMesh){
+let attr=hairMesh.geometry.attributes.position,tmp=new V()
 for(let h of hairs){
 if(h.l===0||h.n.x*sin(pivot.rotation.y)+h.n.z*cos(pivot.rotation.y)<-.16)continue
 let where=false
 for(let j=0;j<h.points.length;j+=4){
 tmp.copy(h.points[j]).multiplyScalar(h.l).add(h.p).applyMatrix4(head.matrixWorld)
-if((tmp.x-mouse.x)**2+(tmp.y-mouse.y)**2<(mode==='cut'?48:40)**2){where=true;break}}
+if((tmp.x-mouse.x)**2+(tmp.y-mouse.y)**2<radius**2){where=true;break}}
 if(!where)continue
 h.l=mode==='cut'?max(0,h.l-.34):0
 h.points.forEach((p,j)=>attr.setXYZ(h.start+j,h.p.x+p.x*h.l,h.p.y+p.y*h.l,h.p.z+p.z*h.l))
-if(hit++%29===0&&debris.length<170){let m=mesh(scene,bit,bitMat[style],tmp.x,tmp.y,310);m.vel=new V(R()*180-90,R()*150,0);debris.push(m)}
+if(hit++%29===0)drop(tmp.x,tmp.y,bitMat[style])
 }
-if(hit){updateScalp();react=.65;attr.needsUpdate=true;shareUI.changed();acting.react(mouse.x,mode==='cut'?.90:.63)}}
+if(hit){updateScalp();attr.needsUpdate=true}}
+if(beard){
+const facial=beard.trim(head.matrixWorld,mouse.x,mouse.y,radius,mode==='cut'?.34:0)
+onBeard=facial.touching
+if(facial.hits){
+hit+=facial.hits
+if(!whiskerMat.has(currentCharacter))whiskerMat.set(currentCharacter,mat(beard.look.debris))
+for(let i=0;i<min(9,facial.hits/40);i++)drop(mouse.x+(R()-.5)*radius*1.5,mouse.y+(R()-.5)*radius*1.5,whiskerMat.get(currentCharacter),beard.look.bit*(.6+.6*R()))
+}}
+if(hit){react=.65;shareUI.changed();acting.react(mouse.x,mode==='cut'?.90:.63)}}
 function size(){
 let w=innerWidth,h=innerHeight
 renderer.setPixelRatio(min(devicePixelRatio,2));renderer.setSize(w,h,false)
@@ -467,11 +492,11 @@ let over=false
 function move(e){mouse.set((e.clientX/innerWidth-.5)*wide/cam.zoom,(cam.top+cam.bottom)/2+(.5-e.clientY/innerHeight)*high/cam.zoom);over=true
 if(down&&grab)delta.set(mouse.x-grab.x,mouse.y-grab.y,0).clampLength(0,78)}
 canvas.onpointermove=move;canvas.onpointerleave=()=>over=false
-canvas.onpointerdown=e=>{move(e);canvas.setPointerCapture(e.pointerId);down=true;lastCut=0;acting.voice.unlock()
+canvas.onpointerdown=e=>{move(e);canvas.setPointerCapture(e.pointerId);down=true;lastCut=0;onBeard=false;acting.voice.unlock()
 if(mode==='touch'){press();if(grab)acting.react(mouse.x,.35)}}
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>{down=false;grab=null;delta.set(0,0,0)}
 $('#left').onclick=()=>yaw-=pi/4;$('#right').onclick=()=>yaw+=pi/4
-let hints={shave:'Drag the shaver over his hair',cut:'Hold or drag to snip in stages',touch:'Press and pull his face'}
+let hints={shave:'Drag the shaver over his hair or beard',cut:'Hold or drag to snip in stages',touch:'Press and pull his face'}
 function select(m){mode=m;over=false
 document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('on',el.id===m))
 $('#hint').hidden=m==='wig';$('#styles').hidden=m!=='wig';$('#hint').textContent=hints[m]
@@ -493,20 +518,24 @@ async function switchCharacter(index, incoming){
    const files=embedded?JSON.parse(embedded.textContent):null
    const url=(filename,type)=>files?'data:'+type+';base64,'+files[filename]:root+filename
    if(!characterCache.has(index)){
-    const file=async filename=>{
+    const bytes=async filename=>{
      const response=await fetch(url(filename,'application/octet-stream'),{signal:AbortSignal.timeout(15000)})
      if(!response.ok)throw new Error('Character file unavailable')
-     return new Int16Array(await response.arrayBuffer())
+     return new Uint8Array(await response.arrayBuffer())
     }
-    const [fitted,registered,atlas]=await Promise.all([
-     file('shape.bin'),file('projection.bin'),fetch(url('sheet.jpg','image/jpeg'),{signal:AbortSignal.timeout(15000)}).then(async response=>{
-      if(!response.ok)throw new Error('Portrait unavailable')
-      return new T.Texture(await createImageBitmap(await response.blob()))
-     })
+    const file=async filename=>new Int16Array((await bytes(filename)).buffer)
+    const picture=async filename=>{
+     const response=await fetch(url(filename,filename.endsWith('.webp')?'image/webp':'image/jpeg'),{signal:AbortSignal.timeout(15000)})
+     if(!response.ok)throw new Error('Portrait unavailable')
+     return createImageBitmap(await response.blob())
+    }
+    const [fitted,registered,photo,bare,whiskers]=await Promise.all([
+     file('shape.bin'),file('projection.bin'),picture('sheet.jpg'),picture('shaved.webp'),bytes('beard.bin')
     ])
+    const atlas=new T.Texture(photo)
     atlas.flipY=false;atlas.needsUpdate=true
     if(fitted.length!==initialAssets.fitted.length||registered.length!==initialAssets.registered.length)throw new Error('Wrong mesh size')
-    characterCache.set(index,{fitted,registered,atlas})
+    characterCache.set(index,{fitted,registered,atlas,whiskers,bareSkin:skinTexture(bare)})
    }
    data=characterCache.get(index)
   }
@@ -518,7 +547,8 @@ async function switchCharacter(index, incoming){
   activeCharacter.value=index
   acting.character(index)
   glasses.visible=index===3
-  head.userData.stubble.visible=index===0
+  wearBeard(index,data)
+  if(incoming)incoming.beard?beard.load(incoming.beard):beard.restore()
   const position=face.geometry.attributes.position
   const attributes=['frontXY','sideXY','refXY','reverseMid'].map(name=>face.geometry.attributes[name])
   for(let j=0;j<=284;j++)for(let i=0;i<448;i++){
@@ -558,7 +588,7 @@ function change(i){
  style=i;makeHair();updateStyleButtons();shareUI.changed()
 }
 document.querySelectorAll('#styles button').forEach((b,i)=>b.onclick=()=>change(i))
-$('#reset').onclick=()=>{change(currentCharacter?4:0);yaw=0;for(let m of debris)scene.remove(m);debris=[];acting.reset();shareUI.reset();select('shave')}
+$('#reset').onclick=()=>{beard?.restore();change(currentCharacter?4:0);yaw=0;for(let m of debris)scene.remove(m);debris=[];acting.reset();shareUI.reset();select('shave')}
 select(mode)
 let last=0,next=3.7,anchor=new V,probe=new V
 function frame(ms){
@@ -567,7 +597,7 @@ if(t>next+.22)next=t+2.1+R()*3
 blink=cl(1.32-abs(t-next)*10)
 react=max(0,react-dt*1.1)
 const toolDown=down && (mode==='cut'||mode==='shave')
-const aimedAtHair=toolDown && abs(mouse.x-pivot.position.x)<185 && mouse.y>-300 && mouse.y<40
+const aimedAtHair=toolDown && abs(mouse.x-pivot.position.x)<185 && mouse.y>-300 && mouse.y<40 || toolDown && onBeard
 acting.update(dt,aimedAtHair,!!grab,wide/cam.zoom/2)
 const expression=acting.state
 blink=max(blink,cl(expression.wince))
@@ -586,6 +616,8 @@ pivot.updateMatrixWorld()
 
 simulate(dt)
 let pos=face.geometry.attributes.position,smile=(grab?react*8:react*1.4)+2*sin(t*1.6)-expression.mouth*7,brow=3*sin(t*1.9)+react*9-expression.wince*5
+strandMotion.mood.value.set(smile/9,brow,expression.mouth,expression.pleading)
+strandMotion.speech.value.set(expression.round,t,blink)
 for(let i=0;i<pos.count;i++){
 let x=base[i*3],y=-base[i*3+1],z=base[i*3+2]
 if(z<69)continue

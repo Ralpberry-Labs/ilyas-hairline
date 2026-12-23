@@ -1,4 +1,5 @@
 import {styles} from './groom.js';
+import {beardCells} from './beard.js';
 
 const SITE = 'https://ilyas-hairline.pages.dev/';
 const COLUMNS = 64;
@@ -10,7 +11,9 @@ export function haircutCell(root) {
   return row*COLUMNS+Math.floor(angle*COLUMNS);
 }
 
-function encodeCut(style, strands, character) {
+const quantize=(remaining)=>remaining>.9?3:Math.max(0,Math.min(2,Math.round(remaining*3)));
+
+function encodeCut(style, strands, character, beard) {
   const sums = new Float32Array(COLUMNS*ROWS);
   const totals = new Uint16Array(sums.length);
   for(const strand of strands) {
@@ -19,35 +22,44 @@ function encodeCut(style, strands, character) {
   }
   const values = sums.map((sum,i)=>{
     if(!totals[i])return 3;
-    const remaining=sum/totals[i];
-    return remaining>.9?3:Math.max(0,Math.min(2,Math.round(remaining*3)));
+    return quantize(sum/totals[i]);
   });
-  const packed=[2,style,character];
-  for(let i=0;i<values.length;){
-    const value=values[i];
-    let n=1;
-    while(n<64 && values[i+n]===value)n++;
-    packed.push((value<<6)|(n-1));
-    i+=n;
-  }
+  // Version 3 adds the beard grid after the scalp grid. Untouched beards keep the older format.
+  const packed=[beard?3:2,style,character];
+  const pack=grid=>{
+    for(let i=0;i<grid.length;){
+      const value=grid[i];
+      let n=1;
+      while(n<64 && grid[i+n]===value)n++;
+      packed.push((value<<6)|(n-1));
+      i+=n;
+    }
+  };
+  pack(values);
+  if(beard)pack(beard.map(quantize));
   return btoa(String.fromCharCode(...packed)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 
 export function loadSharedCut() {
   const encoded=new URLSearchParams(location.hash.slice(1)).get('cut');
-  if(!encoded || !/^[A-Za-z0-9_-]{4,2100}$/.test(encoded))return null;
+  if(!encoded || !/^[A-Za-z0-9_-]{4,3200}$/.test(encoded))return null;
   try {
     const bytes=Uint8Array.from(atob(encoded.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
-    if(![1,2].includes(bytes[0]) || bytes[1]>=styles.length || (bytes[0]===2&&bytes[2]>3))return null;
-    const lengths=new Float32Array(COLUMNS*ROWS);
+    if(![1,2,3].includes(bytes[0]) || bytes[1]>=styles.length || (bytes[0]>=2&&bytes[2]>3))return null;
+    const lengths=new Float32Array(COLUMNS*ROWS+(bytes[0]===3?beardCells:0));
     let index=0;
-    for(const value of bytes.slice(bytes[0]===2?3:2)){
+    for(const value of bytes.slice(bytes[0]>=2?3:2)){
       const length=(value&63)+1;
       if(index+length>lengths.length)return null;
       lengths.fill((value>>6)/3,index,index+=length);
     }
     if(index!==lengths.length)return null;
-    return {style:bytes[1],lengths,character:bytes[0]===2?bytes[2]:0};
+    return {
+      style:bytes[1],
+      lengths:lengths.slice(0,COLUMNS*ROWS),
+      beard:bytes[0]===3?lengths.slice(COLUMNS*ROWS):null,
+      character:bytes[0]>=2?bytes[2]:0,
+    };
   }catch{return null;}
 }
 
@@ -60,9 +72,9 @@ export function bindShare({getState, takePhoto}) {
   const photo=nudge.querySelector('#share-photo');
   let timer;
   function prepare(){
-    const {style,strands,character,name}=getState();
+    const {style,strands,beard,character,name}=getState();
     const address=new URL(SITE);
-    address.hash='cut='+encodeCut(style,strands,character);
+    address.hash='cut='+encodeCut(style,strands,character,beard);
     const composer=new URL('https://x.com/intent/tweet');
     composer.searchParams.set('text',`I gave ${name} a haircut. Try my ${styles[style].name.toLowerCase()} look on Ilya’s Hairline.`);
     composer.searchParams.set('url',address.toString());
