@@ -2,7 +2,7 @@ let cuts=[[0,488],[27,486],[50,479],[67,462],[80,445],[94,422],[109,391],[122,36
 import * as T from 'three'
 import {isShortStyle, styles, styleZoom} from './groom.js'
 import {createActing} from './acting.js'
-import {bindShare, capturePortrait, haircutCell, loadSharedCut, loadSavedCut, saveCut} from './share.js'
+import {bindShare, capturePortrait, captureCard, haircutCell, loadSharedCut, loadSavedCut, saveCut} from './share.js'
 import {expression as strandMotion, growBeard, shavedSkin} from './beard.js'
 import {unpackMesh, unzip} from './pack.js'
 import beardPack from './assets/beard.bin'
@@ -454,6 +454,7 @@ let debris=[],bit=new T.BoxGeometry(2,8,1),bitMat=palettes.map(c=>mat(c[1]??0x1b
 const shareUI=bindShare({
  getState:()=>({style,strands:hairs,beard:beard?.cells(),character:currentCharacter,name:characterNames[currentCharacter]}),
  takePhoto:()=>capturePortrait(renderer,scene,cam,[razor,shears]),
+ takeCard:()=>captureCard(renderer,scene,cam,[razor,shears],characterNames[currentCharacter]),
 })
 let lastCut=0,onBeard=false
 const whiskerMat=new Map()

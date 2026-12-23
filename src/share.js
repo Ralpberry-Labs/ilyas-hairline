@@ -2,6 +2,7 @@ import {styles} from './groom.js';
 import {beardCells} from './beard.js';
 
 const SITE = 'https://ilyas-hairline.pages.dev/';
+const SNAPS = 'https://hairline-snaps.alpsstatic.workers.dev/snap';
 const COLUMNS = 64;
 const ROWS = 24;
 
@@ -73,7 +74,7 @@ function decodeCut(encoded) {
   }catch{return null;}
 }
 
-export function bindShare({getState, takePhoto}) {
+export function bindShare({getState, takePhoto, takeCard}) {
   const nudge=document.querySelector('#share-nudge');
   const share=nudge.querySelector('#share-x');
   const message=nudge.querySelector('#share-note');
@@ -81,16 +82,31 @@ export function bindShare({getState, takePhoto}) {
   const expand=nudge.querySelector('#share-actions');
   const photo=nudge.querySelector('#share-photo');
   let timer;
-  function prepare(){
+  function compose(path){
     const {style,strands,beard,character,name}=getState();
-    const address=new URL(SITE);
+    const address=new URL(path,SITE);
     address.hash='cut='+encodeCut(style,strands,character,beard);
     const composer=new URL('https://x.com/intent/tweet');
     composer.searchParams.set('text',`I gave ${name} a haircut. Try my ${styles[style].name.toLowerCase()} look on Ilya’s Hairline.`);
     composer.searchParams.set('url',address.toString());
-    share.href=composer.toString();
+    return composer.toString();
   }
-  share.addEventListener('click',prepare);
+  function prepare(){share.href=compose('/');}
+  // Upload a picture of this exact cut so the link preview on X shows it, then open the composer.
+  share.addEventListener('click',event=>{
+    prepare();
+    if(!takeCard)return;
+    event.preventDefault();
+    const fallback=share.href, win=window.open('','_blank');
+    const go=href=>{if(win){win.opener=null;win.location.href=href;}else location.href=href;};
+    message.textContent='Preparing your preview…';
+    takeCard().then(blob=>{
+      if(!blob)throw new Error('No card');
+      return fetch(SNAPS+'?name='+encodeURIComponent(getState().name),{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+    }).then(response=>response.ok?response.json():Promise.reject(new Error('Upload failed')))
+      .then(({id})=>{go(compose('/s/'+id));message.textContent='Share this cut pattern, or save an exact snapshot.';})
+      .catch(()=>{go(fallback);message.textContent='Share this cut pattern, or save an exact snapshot.';});
+  });
   open.onclick=()=>{
     expand.hidden=!expand.hidden;
     open.setAttribute('aria-expanded',String(!expand.hidden));
@@ -158,4 +174,31 @@ export function capturePortrait(renderer,scene,camera,tools) {
   tools.forEach((tool,i)=>{tool.visible=previous[i];});
   renderer.render(scene,camera);
   return new Promise(resolve=>image.toBlob(resolve,'image/png'));
+}
+
+// A 1200x630 link-preview card: the head as it is now, with the name and the site.
+export function captureCard(renderer,scene,camera,tools,name) {
+  const canvas=renderer.domElement;
+  const previous=tools.map(tool=>tool.visible);
+  for(const tool of tools)tool.visible=false;
+  renderer.render(scene,camera);
+  const card=document.createElement('canvas');
+  card.width=1200;card.height=630;
+  const ctx=card.getContext('2d');
+  const gradient=ctx.createLinearGradient(0,0,1200,630);
+  gradient.addColorStop(0,'#e1eed0');gradient.addColorStop(1,'#87beb1');
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,1200,630);
+  const side=Math.min(canvas.width,canvas.height*.92);
+  ctx.drawImage(canvas,(canvas.width-side)/2,canvas.height*.02,side,side,40,0,630,630);
+  tools.forEach((tool,i)=>{tool.visible=previous[i];});
+  renderer.render(scene,camera);
+  ctx.fillStyle='#123935';ctx.textAlign='left';
+  ctx.font='bold 54px Arial';
+  const words=('I gave '+name.split(' ')[0]+' a haircut').split(' ');
+  let line='',y=250;
+  for(const word of words){const next=line?line+' '+word:word;if(ctx.measureText(next).width>470&&line){ctx.fillText(line,700,y);line=word;y+=64;}else line=next;}
+  ctx.fillText(line,700,y);
+  ctx.font='italic bold 40px Georgia';ctx.fillStyle='#1d5a50';ctx.fillText('Ilya’s Hairline',700,y+80);
+  ctx.font='600 24px Arial';ctx.fillText('ilyas-hairline.pages.dev',700,y+122);
+  return new Promise(resolve=>card.toBlob(resolve,'image/jpeg',.86));
 }
