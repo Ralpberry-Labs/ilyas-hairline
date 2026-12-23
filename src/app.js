@@ -488,19 +488,34 @@ high=max(750,475*h/w);wide=high*w/h
 let center=high*.5-(w<700?max(64,(high-700)*.39):22)
 Object.assign(cam,{left:-wide/2,right:wide/2,top:high/2-center,bottom:-high/2-center});cam.updateProjectionMatrix()}
 window.onresize=size;size()
-let over=false
-function move(e){mouse.set((e.clientX/innerWidth-.5)*wide/cam.zoom,(cam.top+cam.bottom)/2+(.5-e.clientY/innerHeight)*high/cam.zoom);over=true
+let over=false,button=null
+// The tool gives way to a normal pointer on and just around every button, also while held.
+const toolCursor=()=>mode==='touch'?'grab':mode==='wig'?'default':'none'
+function buttonAt(e){
+if(down&&e.pointerType!=='mouse')return null
+const pad=down?4:12
+for(const el of document.querySelectorAll('.turn,nav button,header button,#styles button,#chair-picker select')){
+const b=el.getBoundingClientRect()
+if(b.width&&e.clientX>b.left-pad&&e.clientX<b.right+pad&&e.clientY>b.top-pad&&e.clientY<b.bottom+pad)return el}
+return null}
+function point(e){button=grab?null:buttonAt(e);canvas.style.cursor=button?'pointer':toolCursor()}
+function move(e){point(e);mouse.set((e.clientX/innerWidth-.5)*wide/cam.zoom,(cam.top+cam.bottom)/2+(.5-e.clientY/innerHeight)*high/cam.zoom);over=true
 if(down&&grab)delta.set(mouse.x-grab.x,mouse.y-grab.y,0).clampLength(0,78)}
 canvas.onpointermove=move;canvas.onpointerleave=()=>over=false
-canvas.onpointerdown=e=>{move(e);canvas.setPointerCapture(e.pointerId);down=true;lastCut=0;onBeard=false;acting.voice.unlock()
+canvas.onpointerdown=e=>{move(e);if(button?.matches('button')){button.click();return}
+canvas.setPointerCapture(e.pointerId);down=true;lastCut=0;onBeard=false;acting.voice.unlock()
 if(mode==='touch'){press();if(grab)acting.react(mouse.x,.35)}}
-canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>{down=false;grab=null;delta.set(0,0,0)}
+canvas.onpointerup=e=>{const el=down&&button;release();if(el&&el.matches('button'))el.click();point(e)}
+canvas.onlostpointercapture=canvas.onpointercancel=()=>release()
+function release(){down=false;grab=null;delta.set(0,0,0)}
 $('#left').onclick=()=>yaw-=pi/4;$('#right').onclick=()=>yaw+=pi/4
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.('select,input,textarea,dialog'))return
+if(e.key==='ArrowLeft')$('#left').click();else if(e.key==='ArrowRight')$('#right').click()})
 let hints={shave:'Drag the shaver over his hair or beard',cut:'Hold or drag to snip in stages',touch:'Press and pull his face'}
 function select(m){mode=m;over=false
 document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('on',el.id===m))
 $('#hint').hidden=m==='wig';$('#styles').hidden=m!=='wig';$('#hint').textContent=hints[m]
-canvas.style.cursor=m==='touch'?'grab':m==='wig'?'default':'none'}
+canvas.style.cursor=toolCursor()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{select(b.id);if(mode==='wig'&&!style)change(1)})
 const characterCache=new Map()
 async function switchCharacter(index, incoming){
@@ -596,7 +611,7 @@ let dt=min(.06,(ms-last)/1000);last=ms;clock+=dt;let t=clock
 if(t>next+.22)next=t+2.1+R()*3
 blink=cl(1.32-abs(t-next)*10)
 react=max(0,react-dt*1.1)
-const toolDown=down && (mode==='cut'||mode==='shave')
+const toolDown=down && !button && (mode==='cut'||mode==='shave')
 const aimedAtHair=toolDown && abs(mouse.x-pivot.position.x)<185 && mouse.y>-300 && mouse.y<40 || toolDown && onBeard
 acting.update(dt,aimedAtHair,!!grab,wide/cam.zoom/2)
 const expression=acting.state
@@ -629,7 +644,7 @@ const lipTremor=expression.pleading*.55*sin(t*19)*g(x/45,(y-388)/14)
 const lipRound=expression.round*g(x/54,(y-379)/17)*cl((z-120)/36)
 pos.setXYZ(i,x*(1-.21*lipRound),-y+dy+innerBrow+lipTremor-8*jaw,z+2*jaw+5*lipRound)}
 pos.needsUpdate=true
-razor.visible=over&&mode==='shave';shears.visible=over&&mode==='cut'
+razor.visible=over&&!button&&mode==='shave';shears.visible=over&&!button&&mode==='cut'
 razor.position.set(mouse.x,mouse.y,440);shears.position.set(mouse.x+17,mouse.y-19,440)
 blades.forEach((o,j)=>o.rotation.z=(j?1:-1)*(down?.18+.17*cos(ms*.026):.3))
 if(toolDown){
