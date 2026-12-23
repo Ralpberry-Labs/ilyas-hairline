@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import handBinary from './assets/hand.bin';
 import handUV from './assets/hand-uv.bin';
-import handPhoto from './assets/hand-texture.jpg';
+import ilyaHand from './assets/hand-ilya.jpg';
+import jeffHand from './assets/hand-jeff.jpg';
+import marcHand from './assets/hand-marc.jpg';
+import satyaHand from './assets/hand-satya.jpg';
 import defaultPlea from './assets/plea.mp3';
 import {reactionVoices, reactionLines} from './voices.js';
 
@@ -47,14 +50,21 @@ function buildHandGeometry() {
 }
 
 const stitchedHand=buildHandGeometry();
-const skinPhoto=new THREE.TextureLoader().load(handPhoto);
-skinPhoto.colorSpace=THREE.SRGBColorSpace;
-skinPhoto.flipY=false;
-skinPhoto.anisotropy=4;
+const handPhotos=[ilyaHand,jeffHand,marcHand,satyaHand].map(source=>{
+  const photo=new THREE.TextureLoader().load(source);
+  photo.colorSpace=THREE.SRGBColorSpace;
+  photo.flipY=false;
+  photo.anisotropy=8;
+  return photo;
+});
+const skinPhoto={value:handPhotos[0]};
+// Build of each character's hands: width, length, depth.
+const handSize=1.62;
+const handBuild=[[1,1,1],[1.06,.98,1.08],[1.09,.97,1.12],[.96,1.01,.96]];
 const fingerCurl={value:0};
-const handSkin=new THREE.MeshStandardMaterial({color:0xf5e4d9,roughness:.68});
+const handSkin=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62});
 handSkin.onBeforeCompile=shader=>{
-  shader.uniforms.skinPhoto={value:skinPhoto};
+  shader.uniforms.skinPhoto=skinPhoto;
   shader.uniforms.fingerCurl=fingerCurl;
   shader.vertexShader=`
     attribute vec2 palmUV,dorsalUV;
@@ -66,7 +76,8 @@ handSkin.onBeforeCompile=shader=>{
     frontCoords=palmUV;backCoords=dorsalUV;surfaceSide=normal.z;
     float knuckle=40.0-abs(position.x)*0.18;
     float finger=max(0.0,position.y-knuckle);
-    float bend=fingerCurl*(0.22+0.009*finger);
+    float relaxed=1.0+0.28*smoothstep(-20.0,28.0,position.x);
+    float bend=fingerCurl*relaxed*(0.12+0.0085*finger);
     transformed.y-=finger*(1.0-cos(bend));
     transformed.z+=finger*sin(bend);
   `);
@@ -82,25 +93,13 @@ handSkin.onBeforeCompile=shader=>{
   `);
 };
 const cloth=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.88,side:THREE.DoubleSide});
-const clothEdge=new THREE.MeshStandardMaterial({color:0x94a7c4,roughness:.78});
-const buttonPearl=new THREE.MeshStandardMaterial({color:0xd5d1c2,roughness:.31,metalness:.05});
 
 const rings=26,sides=22;
 function makeHand(parent, mirror) {
   const hand=new THREE.Group();
-  hand.scale.x=mirror;
+  hand.scale.set(mirror*handSize,handSize,handSize);
   hand.add(new THREE.Mesh(stitchedHand,handSkin));
   parent.add(hand);
-  const cuffGeometry=new THREE.CylinderGeometry(17.5,20.5,22,28,4,true);
-  cuffGeometry.translate(0,-40,0);
-  const cuff=new THREE.Mesh(cuffGeometry,clothEdge);
-  hand.add(cuff);
-  const stitch=new THREE.Mesh(new THREE.TorusGeometry(17.8,.45,8,34),clothEdge);
-  stitch.rotation.x=Math.PI/2;
-  stitch.position.y=-31;
-  hand.add(stitch);
-  ellipsoid(hand,buttonPearl,11,-42,17,4.4,4.4,1.4);
-
   const geometry=new THREE.BufferGeometry();
   const positions=new Float32Array((rings+1)*sides*3);
   const indices=[];
@@ -153,7 +152,7 @@ function positionSleeve(geometry, shoulder, elbow, wrist) {
     path.getTangent(t,along);
     crossA.crossVectors(along,worldFront).normalize();
     crossB.crossVectors(along,crossA).normalize();
-    const radius=20+14*(1-t)+4*Math.exp(-(((t-.39)/.21)**2));
+    const radius=31+13*(1-t)+4*Math.exp(-(((t-.39)/.21)**2));
     for(let i=0;i<sides;i++){
       const a=i*2*Math.PI/sides;
       const folds=1.6*Math.sin(t*56+3*a)*Math.exp(-(((t-.46)/.21)**2))+.9*Math.sin(7*a+t*12);
@@ -376,7 +375,11 @@ export function createActing(scene, head, surface) {
   const threshold=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
     capePose, voice, state,
-    character(index){profile=index;voice.character(index);},
+    character(index){
+      profile=index;voice.character(index);
+      skinPhoto.value=handPhotos[index];
+      hands.forEach(({hand},i)=>hand.scale.set((i?1:-1)*handSize*handBuild[index][0],handSize*handBuild[index][1],handSize*handBuild[index][2]));
+    },
 
     reset(){
       distress=0;age=20;guard=0;sustained=0;lean=0;jaw=0;last=time;pleaAt=-20;caption.hidden=true;voice.stop();
@@ -431,7 +434,7 @@ export function createActing(scene, head, surface) {
       capePose.value.set(side*(energy*.61+guard*.31),.35*guard+.59*energy,time);
       hands.forEach(({hand,sleeve},i)=>{
         const s=i===0?-1:1;
-        const emphasis=1-pose.asymmetry*.8+(s===side*-1?pose.asymmetry*.72:0);
+        const emphasis=1-pose.asymmetry*(s===-side?.08:.38);
         const raise=guard*emphasis;
         hand.visible=sleeve.visible=raise>.024;
         if(!hand.visible)return;
@@ -439,16 +442,16 @@ export function createActing(scene, head, surface) {
         const asking=state.pleading;
         const reach=profile===1&&towardTool?33*raise:profile===2?-11*raise:0;
         const shield=profile===3&&towardTool?42*raise:0;
-        target.set(s*(232-72*raise-shield),-767+423*raise+reach+15*asking*raise,
-          137+79*raise+shield+8*breath*raise);
-        const shoulder=point(s*(191+9*raise),-606+23*raise,18);
+        target.set(s*(262-48*raise-shield*.6),-790+500*raise+reach+15*asking*raise,
+          165+95*raise+shield+8*breath*raise);
+        const shoulder=point(s*(214+9*raise),-606+23*raise,70);
         hand.position.copy(target);
         hand.rotation.set(-.56+.72*raise,s*(.52-.31*raise),-s*(.24+.18*(1-raise)));
         if(!towardTool)hand.rotation.y+=s*.25;
         if(profile===1)hand.rotation.z+=s*.29*raise;
         if(profile===2)hand.rotation.x+=.32*raise;
         if(profile===3)hand.rotation.y-=s*.34*raise;
-        up.set(0,-45,-1).applyEuler(hand.rotation).add(hand.position);
+        up.set(0,-55*handSize,0).applyEuler(hand.rotation).add(hand.position);
         const elbow=armElbow(shoulder,up,s);
         positionSleeve(sleeve.geometry,shoulder,elbow,up);
       });

@@ -20,7 +20,7 @@ The trailer shows gameplay captured from the actual WebGL scene. It uses origina
 
 Cutting and shaving can make Ilya duck, raise his hands and tear up. The sound control mutes reaction audio. Each character has a different stock synthetic voice; none is a recording or clone of the real person. This is a parody, not affiliated with or endorsed by anyone depicted.
 
-The hand surface is welded and uses a generated palm and dorsal reference sheet matched to the character. The supplied identity photos do not include his hands.
+The hands are shaped and textured from a generated photoreal hand sheet, with a separate skin version for each character matched to their face. They are reconstructions, not photos of anyone's actual hands.
 
 After a hairstyle change, the share prompt opens an editable X draft. The link restores the style and an approximate cut pattern on a 64 × 24 scalp grid. Save a snapshot to attach the exact appearance to a post.
 
