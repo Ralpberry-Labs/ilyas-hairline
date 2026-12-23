@@ -59,6 +59,8 @@ const chair=document.querySelector('#characters')
 const chairStatus=document.querySelector('#chair-status')
 const edits=new Map()
 let currentCharacter=0
+// Ilya keeps his own hair, the bald guests start shaved, and Marques starts with a short taper fade to shave off.
+const defaultStyle=index=>index===4?5:index?4:0
 let poster=document.querySelector('#poster')
 let initialAssets,activeSkin,beard
 // A grown beard keeps its own cut, so it survives switching chairs and wigs.
@@ -583,7 +585,7 @@ async function switchCharacter(index, incoming){
   face.geometry.computeVertexNormals()
   face.geometry.computeBoundingSphere()
   const stored=edits.get(index)
-  style=incoming?.style??stored?.style??(index?4:0)
+  style=incoming?.style??stored?.style??defaultStyle(index)
   makeHair(incoming?.lengths,stored?.lengths)
   updateStyleButtons()
   shareUI.reset()
@@ -616,7 +618,7 @@ function change(i){
  style=i;makeHair();updateStyleButtons();shareUI.changed()
 }
 document.querySelectorAll('#styles button').forEach((b,i)=>b.onclick=()=>change(i))
-$('#reset').onclick=()=>{beard?.restore();change(currentCharacter?4:0);yaw=0;for(let m of debris)scene.remove(m);debris=[];acting.reset();shareUI.reset();select('shave')}
+$('#reset').onclick=()=>{beard?.restore();change(defaultStyle(currentCharacter));yaw=0;for(let m of debris)scene.remove(m);debris=[];acting.reset();shareUI.reset();select('shave')}
 select(mode)
 let last=0,next=3.7,anchor=new V,probe=new V
 function frame(ms){
