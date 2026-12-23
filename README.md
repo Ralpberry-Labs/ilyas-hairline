@@ -4,7 +4,7 @@ An unofficial WebGL barbershop featuring a 3D likeness of Ilya Sutskever. Shave 
 
 ## Run locally
 
-Run `npm ci` followed by `npm run build`. Open `dist/index.html` in a WebGL 2 browser. The game bundles its mesh, textures, and Three.js into the HTML and works offline.
+Run `npm ci` followed by `npm run build`. Serve `dist` over HTTP (for example `npx serve dist`) and open it in a WebGL 2 browser. Meshes are packed losslessly and all assets have hashed names, so browsers keep them. For a single HTML file that works offline, run `node build.mjs --offline game.html`.
 
 ## Deploy
 
