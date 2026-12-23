@@ -24,4 +24,4 @@ The hands are shaped and textured from a generated photoreal hand sheet, with a 
 
 After a hairstyle change, the share prompt opens an editable X draft. The link restores the style and an approximate cut pattern on a 64 × 24 scalp grid. Save a snapshot to attach the exact appearance to a post.
 
-The chair picker includes Ilya Sutskever, Jeff Bezos, Marc Andreessen, and Satya Nadella. Guest heads load on demand from separate fitted meshes and texture turnarounds. Each guest keeps their own current haircut while you switch chairs. Guest assets require serving the build over HTTP.
+The chair picker includes Ilya Sutskever, Jeff Bezos, Marc Andreessen, Satya Nadella, and Marques Brownlee. Guest heads load on demand from separate fitted meshes and texture turnarounds. Each guest keeps their own current haircut while you switch chairs. Guest assets require serving the build over HTTP.

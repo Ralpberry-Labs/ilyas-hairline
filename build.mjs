@@ -21,7 +21,7 @@ async function pack(file) {
 }
 
 const guests = {};
-for (const key of ['jeff', 'marc', 'satya']) {
+for (const key of ['jeff', 'marc', 'satya', 'marques']) {
   guests[key] = {};
   for (const name of ['shape.bin', 'projection.bin', 'beard.bin']) guests[key][name] = await pack(at('public/characters', key, name));
   for (const name of ['sheet.jpg', 'shaved.webp']) guests[key][name] = await readFile(at('public/characters', key, name));

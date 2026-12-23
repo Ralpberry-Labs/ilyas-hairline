@@ -53,8 +53,8 @@ let face,base,style=0,hairs=[],hairMesh,mode='shave',yaw=0,wide,high,mouse=new T
 let turn={value:yaw},look={value:new T.Vector2()},lid={value:0}
 const faceActing={value:new T.Vector3()}
 const activeCharacter={value:0}
-const characterNames=['Ilya Sutskever','Jeff Bezos','Marc Andreessen','Satya Nadella']
-const characterKeys=['ilya','jeff','marc','satya']
+const characterNames=['Ilya Sutskever','Jeff Bezos','Marc Andreessen','Satya Nadella','Marques Brownlee']
+const characterKeys=['ilya','jeff','marc','satya','marques']
 const chair=document.querySelector('#characters')
 const chairStatus=document.querySelector('#chair-status')
 const edits=new Map()

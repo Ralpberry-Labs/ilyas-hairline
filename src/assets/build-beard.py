@@ -15,7 +15,8 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
-NAMES = ['ilya', 'jeff', 'marc', 'satya']
+NAMES = ['ilya', 'jeff', 'marc', 'satya', 'marques']
+ONLY = [n for n in __import__('os').environ.get('ONLY', '').split(',') if n]
 W, H, TOP = 2172, 724, 200
 DEBUG = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 sheet = lambda n: 'src/assets/sheet.png' if n == 'ilya' else f'public/characters/{n}/sheet.jpg'
@@ -39,6 +40,7 @@ LAND = {
   [(362,417),(305,402),(420,402),(265,477),(463,474),(366,462),(366,495),(370,618),(180,478),(568,478),(202,545),(545,545),(270,600),(470,600),(203,690),(553,690),(374,700),(180,490),(568,485),(322,290),(404,290)],
   [(1240,413),(1172,397),(1123,477),(1300,467),(1230,462),(1227,492),(1180,613),(1333,477),(1307,577),(967,533),(1040,577),(907,560),(1250,630),(1250,700),(1080,700),(930,493),(1158,286)],
   [(2053,413),(2013,387),(1980,477),(2063,460),(2070,487),(2060,520),(2077,563),(2040,613),(1927,637),(1860,577),(1793,533),(1752,495),(1885,717),(1720,700),(1940,303)]],
+ 'marques': [[(361, 442), (308, 424), (416, 427), (270, 500), (453, 505), (366, 483), (363, 530), (364, 643), (184, 487), (559, 490), (202, 558), (537, 534), (266, 619), (462, 618), (199, 682), (553, 566), (369, 687), (183, 499), (559, 495), (321, 306), (406, 304)], [(1231, 430), (1164, 413), (1117, 495), (1292, 488), (1233, 473), (1224, 515), (1170, 632), (1322, 492), (1297, 593), (964, 540), (1033, 589), (906, 565), (1241, 650), (1240, 716), (1070, 715), (928, 497), (1149, 297)], [(2043, 425), (2013, 395), (2003, 475), (2063, 458), (2060, 490), (2048, 520), (2053, 575), (2018, 625), (1918, 620), (1868, 560), (1818, 500), (1758, 455), (1890, 715), (1600, 700), (1950, 300)]],
 }
 # Beard areas, then lips kept from the photo, then eyebrows. One entry for each of the three views.
 BEARD = {
@@ -58,6 +60,7 @@ BEARD = {
   [(180,520),(262,500),(262,470),(290,442),(320,440),(445,440),(485,462),(500,500),(550,520),(530,580),(450,640),(380,654),(290,632),(205,570)],
   [(965,500),(1085,505),(1090,480),(1110,450),(1150,436),(1260,442),(1290,470),(1310,520),(1305,590),(1240,645),(1130,636),(1040,590),(975,550)],
   [(1795,500),(1970,505),(1984,480),(2006,440),(2065,442),(2095,520),(2090,600),(2040,646),(1935,640),(1860,592),(1800,545)]],
+ 'marques': [[(151, 473), (189, 489), (220, 506), (256, 508), (242, 490), (256, 468), (285, 453), (309, 440), (331, 436), (397, 438), (425, 443), (460, 458), (482, 483), (489, 502), (520, 504), (557, 487), (592, 470), (596, 501), (516, 574), (457, 638), (371, 674), (285, 667), (232, 625), (179, 567)], [(942, 485), (981, 491), (1045, 496), (1095, 500), (1083, 478), (1100, 458), (1132, 440), (1167, 429), (1201, 423), (1281, 427), (1310, 461), (1334, 482), (1337, 554), (1281, 647), (1205, 698), (1100, 692), (1032, 653), (980, 589), (943, 536)], [(1800, 434), (1864, 455), (1932, 469), (1986, 480), (1990, 457), (2000, 436), (2014, 424), (2033, 419), (2068, 425), (2071, 576), (2018, 645), (1911, 670), (1838, 648), (1790, 579), (1784, 506)]],
 }
 LIPS = {
  'ilya': [[(300,499),(325,484),(345,474),(360,470),(372,473),(386,470),(400,474),(422,484),(446,499),(425,509),(400,519),(372,523),(344,519),(320,509)],
@@ -72,6 +75,7 @@ LIPS = {
  'satya': [[(296,507),(325,499),(350,489),(385,484),(420,489),(450,498),(470,504),(440,512),(410,521),(350,521),(320,512)],
   [(1130,505),(1170,497),(1200,485),(1230,481),(1260,488),(1276,502),(1258,514),(1222,519),(1180,512)],
   [(1999,505),(2030,494),(2048,483),(2064,484),(2060,497),(2071,512),(2064,522),(2040,517),(2015,509)]],
+ 'marques': [[(283, 506), (304, 506), (329, 493), (350, 486), (383, 486), (414, 502), (437, 509), (418, 521), (390, 533), (337, 533), (304, 515)], [(1123, 495), (1177, 491), (1205, 480), (1261, 480), (1282, 493), (1269, 503), (1253, 517), (1196, 514), (1159, 501)], [(2010, 475), (2039, 468), (2054, 458), (2067, 458), (2061, 474), (2063, 487), (2058, 498), (2044, 492), (2027, 478)]],
 }
 BROWS = {
  'ilya': [[[(206,292),(206,270),(222,250),(252,226),(290,232),(322,240),(356,246),(356,270),(338,277),(300,275),(262,268),(236,274)],[(384,272),(388,247),(420,238),(452,229),(490,224),(520,244),(544,268),(544,292),(520,284),(494,268),(450,273),(410,277)]],
@@ -86,8 +90,9 @@ BROWS = {
  'satya': [[[(196,322),(200,298),(222,276),(252,260),(290,258),(330,266),(362,280),(362,296),(336,298),(300,292),(262,288),(236,298),(214,322)],[(396,298),(400,276),(430,266),(466,258),(504,264),(534,288),(548,318),(528,318),(504,298),(470,286),(430,292)]],
   [[(1018,322),(1020,300),(1044,276),(1078,256),(1120,250),(1160,256),(1204,276),(1204,292),(1178,298),(1150,290),(1110,284),(1070,292),(1040,318)],[(1222,296),(1232,276),(1260,264),(1290,258),(1312,270),(1345,276),(1345,322),(1318,322),(1304,300),(1276,290),(1244,298)]],
   [[(1916,324),(1920,304),(1950,276),(1990,260),(2020,260),(2060,270),(2060,302),(2036,304),(2014,296),(1980,296),(1950,308)]]],
+ 'marques': [[[(194, 309), (197, 265), (211, 230), (238, 215), (270, 210), (302, 214), (328, 241), (337, 262), (323, 265), (301, 255), (271, 250), (237, 254), (213, 281), (205, 310)], [(401, 258), (403, 233), (431, 209), (464, 207), (503, 220), (529, 248), (542, 290), (525, 293), (512, 267), (492, 248), (451, 247), (424, 257)]], [[(1005, 288), (1009, 250), (1031, 221), (1059, 206), (1100, 203), (1140, 204), (1170, 227), (1178, 247), (1159, 251), (1131, 242), (1086, 242), (1050, 254), (1026, 282)], [(1222, 250), (1235, 227), (1261, 208), (1299, 210), (1362, 216), (1363, 264), (1316, 270), (1302, 255), (1266, 250)]], [[(1914, 276), (1914, 252), (1936, 235), (1962, 221), (1995, 222), (2012, 233), (2039, 234), (2037, 279), (2014, 275), (2006, 262), (1988, 254), (1963, 251), (1938, 263)]]],
 }
-PORES = {'ilya': (1850,340,1960,440), 'jeff': (1830,392,1950,470), 'marc': (1880,390,1975,470), 'satya': (1840,400,1950,500)}
+PORES = {'ilya': (1850,340,1960,440), 'jeff': (1830,392,1950,470), 'marc': (1880,390,1975,470), 'satya': (1840,400,1950,500), 'marques': (1890,330,1960,420)}
 VIEWS = [(0, 724), (724, 1448), (1448, 2172)]
 
 
@@ -182,7 +187,7 @@ def masks(name):
 
 clean_low = {}
 results = {}
-for name in ['satya', 'marc', 'ilya', 'jeff']:
+for name in [n for n in ['satya', 'marc', 'ilya', 'jeff', 'marques'] if not ONLY or n in ONLY or n == 'marc']:
     rng = np.random.default_rng(7)
     im = photos[name]
     beard, brows = masks(name)
@@ -196,7 +201,7 @@ for name in ['satya', 'marc', 'ilya', 'jeff']:
     soft = blur(log * good, 5) / np.maximum(blur(good, 5), 1e-3)
     # Lips and nostrils would tint the skin next to them, so the fill treats them as walls.
     lips = np.max([poly(p) for p in LIPS[name]], 0)
-    dark = blur(log.mean(2), 1.5) < np.log(70 if name == 'satya' else 84)
+    dark = blur(log.mean(2), 1.5) < np.log({'satya': 70, 'marques': 62}.get(name, 84))
     known = (good[..., 0] > 0) & (lips < .02) & ~dark
     for v in range(3):
         x, y = LAND[name][v][0]
@@ -214,6 +219,21 @@ for name in ['satya', 'marc', 'ilya', 'jeff']:
         base += .028
         low = np.where(inside[..., None], base, low)
         clean_low[name] = np.where(inside[..., None], base, blur(log, 4))
+        low = fill(low, brows > .02, known)
+    elif name == 'marques':
+        # Dark skin under a black beard: fill the shaved area smoothly from the cheeks above and the neck below.
+        inside = (beard > .02)
+        for v, (a0, b0) in enumerate(VIEWS):
+            chin = LAND[name][v][7 if v != 1 else 6][1]
+            neck = np.zeros((H, W), bool); neck[chin + 10:, a0:b0] = True
+            known |= neck & (good[..., 0] > 0) & (lips < .02)
+        low = np.where(known[..., None], soft, low)
+        if DEBUG:
+            Image.fromarray((np.stack([known, inside, dark], 2) * 255).astype(np.uint8)).save(DEBUG / 'known-marques.png')
+        # Fill around the mean skin tone; the solver's tiny leak would otherwise darken a wide region.
+        mean = low[known].mean(0)
+        low = fill(low - mean, inside, known) + mean
+        if DEBUG: print('dbg known', np.exp(low[known]).mean(0) - 4, 'inside', np.exp(low[inside]).mean(0) - 4, flush=True)
         low = fill(low, brows > .02, known)
     else:
         donor = 'marc'
@@ -240,6 +260,7 @@ for name in ['satya', 'marc', 'ilya', 'jeff']:
             low[inside] = (ref + delta)[inside]
         low = fill(low, brows > .02, known)
     final = np.exp(low + skin_texture * (1.0 if name != 'satya' else .8)) - 4
+    if DEBUG: print('dbg final inside', final[beard > .02].mean(0), 'tex', skin_texture[beard > .02].mean(), flush=True)
     # A razor leaves a cool shadow and cut-off dots wherever the beard was thick.
     y0, y1 = final.mean(2), im.mean(2)
     rough = np.sqrt(blur((y1 - blur(y1, 3)) ** 2, 4))
@@ -248,7 +269,7 @@ for name in ['satya', 'marc', 'ilya', 'jeff']:
     thick *= 1 - .55 * brows
     dots = blur((rng.random((H, W)) > .945).astype(np.float32), .55)
     dots = np.clip(dots / .5, 0, 1) * thick
-    strength = {'ilya': .78, 'jeff': .55, 'marc': .5, 'satya': .6}[name]
+    strength = {'ilya': .78, 'jeff': .55, 'marc': .5, 'satya': .6, 'marques': .5}[name]
     final = final * (1 - strength * (thick[..., None] * np.array([.125, .10, .075]) + dots[..., None] * .16))
     results[name] = (final, beard, brows, grey)
     if DEBUG:
@@ -257,8 +278,8 @@ for name in ['satya', 'marc', 'ilya', 'jeff']:
     print(name, 'skin ready', flush=True)
 
 COLS, ROWS = 448, 285
-COUNT = {'ilya': 15000, 'jeff': 13000, 'marc': 5200, 'satya': 6000}
-BROW_COUNT = {'ilya': 1300, 'jeff': 1200, 'marc': 700, 'satya': 950}
+COUNT = {'ilya': 15000, 'jeff': 13000, 'marc': 5200, 'satya': 6000, 'marques': 9000}
+BROW_COUNT = {'ilya': 1300, 'jeff': 1200, 'marc': 700, 'satya': 950, 'marques': 900}
 QUALITY = 90
 
 
@@ -291,7 +312,7 @@ def strands(name):
     look = lambda a, q: map_coordinates(a, [q[..., 1], q[..., 0]], order=1)
 
     diff = np.abs(lum(im) - lum(final))
-    cover = {'ilya': 34, 'jeff': 17, 'marc': 12, 'satya': 14}[name]
+    cover = {'ilya': 34, 'jeff': 17, 'marc': 12, 'satya': 14, 'marques': 17}[name]
     dense = np.clip((blur(diff, 2) - cover * .28) / cover, 0, 1) * (cv2.dilate(grey.astype(np.uint8), np.ones((9, 9))) < 1)
     front = np.clip((pos[..., 2] + 5) / 25, 0, 1)
     region = np.maximum(beard, brows)
@@ -336,7 +357,7 @@ def strands(name):
         if kind:
             inner = np.clip((b - 22) / 62, 0, 1)
             flow = np.column_stack([s * (.55 + .5 * inner), .85 - 1.35 * inner, -.25 * inner])
-            length = {'ilya': 6.6, 'jeff': 7.4, 'marc': 4.8, 'satya': 6.4}[name] * rng.uniform(.65, 1.15, count)
+            length = {'ilya': 6.6, 'jeff': 7.4, 'marc': 4.8, 'satya': 6.4, 'marques': 5.2}[name] * rng.uniform(.65, 1.15, count)
             jitter = .22
         else:
             lip = np.clip((62 - b) / 12, 0, 1) * np.clip((mouth + 4 - y) / 10, 0, 1) * (y > nose - 8)
@@ -348,6 +369,9 @@ def strands(name):
                 jitter = .48
             elif name == 'jeff':
                 length = 4.2 + 1.6 * low
+                jitter = .30
+            elif name == 'marques':
+                length = 2.8 + 1.8 * low
                 jitter = .30
             else:
                 length = np.full(count, 1.9)
@@ -380,4 +404,5 @@ def strands(name):
     print(name, len(order), 'strands', (folder / 'beard.bin').stat().st_size, 'skin', (folder / 'shaved.webp').stat().st_size)
 
 
-for name in NAMES: strands(name)
+for name in NAMES:
+    if not ONLY or name in ONLY: strands(name)

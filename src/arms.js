@@ -7,6 +7,7 @@ import ilyaHand from './assets/hand-ilya.jpg';
 import jeffHand from './assets/hand-jeff.jpg';
 import marcHand from './assets/hand-marc.jpg';
 import satyaHand from './assets/hand-satya.jpg';
+import marquesHand from './assets/hand-marques.jpg';
 
 const handBinary=await unzip(handPack);
 
@@ -53,7 +54,7 @@ const handScale=1.5;
 const photos=[];
 function handPhoto(index){
   if(photos[index])return photos[index];
-  const photo=photos[index]=new THREE.TextureLoader().load([ilyaHand,jeffHand,marcHand,satyaHand][index]);
+  const photo=photos[index]=new THREE.TextureLoader().load([ilyaHand,jeffHand,marcHand,satyaHand,marquesHand][index]);
   photo.colorSpace=THREE.SRGBColorSpace;
   photo.flipY=false;
   photo.anisotropy=8;
@@ -257,8 +258,11 @@ const people=[
   // Satya: courteous, reasons with open hands before he shields.
   {beats:[['plead','stop',3],['stop','plead',3],['temple','plead',2],['push','collar',1],['push','stop',1]],
     tempo:.92,hold:[1.5,2.9],shake:.4,flinch:.7,raise:.95},
+  // Marques: lost a bet, so he mostly accepts it, then guards the top at the last second.
+  {beats:[['plead','collar',3],['stop','plead',2],['crown','plead',2],['shield','stop',1],['push','plead',1]],
+    tempo:1.05,hold:[1.3,2.5],shake:.5,flinch:.85,raise:.9},
 ];
-const build=[[1,1,1],[1.05,.99,1.07],[1.07,.98,1.09],[.96,1.01,.96]];
+const build=[[1,1,1],[1.05,.99,1.07],[1.07,.98,1.09],[.96,1.01,.96],[1.03,1.02,1.03]];
 
 // Smooth wandering that never repeats.
 const table=Float32Array.from({length:256},()=>random()*2-1);

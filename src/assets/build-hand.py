@@ -243,7 +243,7 @@ L = rgb2lab(img[ni[0], ni[1]]/255)
 warm = 1/(1+np.exp(-(L[..., 2]-1)/2.0))          # shirt is blue, skin is warm
 ref = np.median(L[solid & (L[..., 2] > 8)], 0)
 # name: skin colour (Lab) sampled from each character's face, and crease strength for age
-people = {'ilya': (None, 1.0), 'jeff': ((68, 17, 20), 1.35), 'marc': ((71, 19, 17), 1.2), 'satya': ((61, 14, 25), 1.3)}
+people = {'ilya': (None, 1.0), 'jeff': ((68, 17, 20), 1.35), 'marc': ((71, 19, 17), 1.2), 'satya': ((61, 14, 25), 1.3), 'marques': ((36, 15, 19), 1.0)}
 for name, (target, age) in people.items():
     q = L.copy()
     fine = q[..., 0]-gaussian_filter(q[..., 0], 5)

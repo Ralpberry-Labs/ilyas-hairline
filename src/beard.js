@@ -11,6 +11,7 @@ const looks=[
   {width:.36, lift:.62, curl:.07, debris:0xb8aea5, bit:.5},
   {width:.27, lift:.55, curl:.03, debris:0x8d6d58, bit:.35},
   {width:.29, lift:.55, curl:.03, debris:0x3b2d24, bit:.35},
+  {width:.30, lift:.50, curl:.22, debris:0x14100e, bit:.4},
 ];
 
 // The face moves its vertices on the CPU. Strand roots repeat the same motion here.

@@ -220,7 +220,8 @@ export function createActing(scene, head, surface) {
     {duck:30, sway:24, roll:.19, yaw:.15, guard:1, asymmetry:.50},
     {duck:14, sway:36, roll:.17, yaw:.36, guard:.73, asymmetry:.66},
     {duck:35, sway:19, roll:.12, yaw:.20, guard:.91, asymmetry:.25},
-    {duck:18, sway:30, roll:.16, yaw:.28, guard:.84, asymmetry:.40}
+    {duck:18, sway:30, roll:.16, yaw:.28, guard:.84, asymmetry:.40},
+    {duck:22, sway:28, roll:.14, yaw:.30, guard:.80, asymmetry:.45}
   ];
   const caption=document.querySelector("#reaction-caption");
   const threshold=window.matchMedia('(prefers-reduced-motion: reduce)').matches;

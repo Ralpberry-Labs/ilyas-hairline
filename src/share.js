@@ -45,7 +45,7 @@ export function loadSharedCut() {
   if(!encoded || !/^[A-Za-z0-9_-]{4,3200}$/.test(encoded))return null;
   try {
     const bytes=Uint8Array.from(atob(encoded.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
-    if(![1,2,3].includes(bytes[0]) || bytes[1]>=styles.length || (bytes[0]>=2&&bytes[2]>3))return null;
+    if(![1,2,3].includes(bytes[0]) || bytes[1]>=styles.length || (bytes[0]>=2&&bytes[2]>4))return null;
     const lengths=new Float32Array(COLUMNS*ROWS+(bytes[0]===3?beardCells:0));
     let index=0;
     for(const value of bytes.slice(bytes[0]>=2?3:2)){
