@@ -11,7 +11,7 @@ const bundled = await build({
   legalComments: 'inline',
   write: false,
 });
-const entries = {PHOTO: 'sheet.png', MODEL: 'head.bin', SCULPT: 'sculpt.bin', REGISTRATION: 'calibrated.bin'};
+const entries = {PHOTO: 'sheet.webp', MODEL: 'head.bin', SCULPT: 'sculpt.bin', REGISTRATION: 'calibrated.bin'};
 let html = await readFile(new URL('src/index.html', root), 'utf8');
 try {
   const video = await readFile(new URL('public/launch.mp4', root));

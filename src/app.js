@@ -568,7 +568,7 @@ blink=cl(1.32-abs(t-next)*10)
 react=max(0,react-dt*1.1)
 const toolDown=down && (mode==='cut'||mode==='shave')
 const aimedAtHair=toolDown && abs(mouse.x-pivot.position.x)<185 && mouse.y>-300 && mouse.y<40
-acting.update(dt,aimedAtHair,!!grab)
+acting.update(dt,aimedAtHair,!!grab,wide/cam.zoom/2)
 const expression=acting.state
 blink=max(blink,cl(expression.wince))
 faceActing.value.set(expression.mouth,expression.wet,expression.round)

@@ -59,7 +59,7 @@ const handPhotos=[ilyaHand,jeffHand,marcHand,satyaHand].map(source=>{
 });
 const skinPhoto={value:handPhotos[0]};
 // Build of each character's hands: width, length, depth.
-const handSize=1.62;
+const handSize=2.0;
 const handBuild=[[1,1,1],[1.06,.98,1.08],[1.09,.97,1.12],[.96,1.01,.96]];
 const fingerCurl={value:0};
 const handSkin=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62});
@@ -94,7 +94,9 @@ handSkin.onBeforeCompile=shader=>{
 };
 const cloth=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.88,side:THREE.DoubleSide});
 
-const rings=26,sides=22;
+const capeCloth=new THREE.MeshStandardMaterial({color:0x24484e,metalness:.08,roughness:.55,side:THREE.DoubleSide});
+
+const rings=26,sides=22,drapeRings=44,drapeSides=72;
 function makeHand(parent, mirror) {
   const hand=new THREE.Group();
   hand.scale.set(mirror*handSize,handSize,handSize);
@@ -110,11 +112,11 @@ function makeHand(parent, mirror) {
   geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
   geometry.setIndex(indices);
   const colors=new Float32Array(positions.length);
-  const capeColor=new THREE.Color(0x17363e), shirtColor=new THREE.Color(0x8298ba);
+  const shirtColor=new THREE.Color(0x8298ba);
   for(let j=0;j<=rings;j++){
     const t=j/rings;
     for(let i=0;i<sides;i++){
-      const fabric=capeColor.clone().lerp(shirtColor,smooth((t-.26)/.58));
+      const fabric=shirtColor.clone();
       fabric.multiplyScalar(.89+.10*Math.sin(i*1.19+t*65));
       fabric.toArray(colors,(j*sides+i)*3);
     }
@@ -123,7 +125,20 @@ function makeHand(parent, mirror) {
   const sleeve=new THREE.Mesh(geometry,cloth);
   sleeve.frustumCulled=false;
   parent.add(sleeve);
-  return {hand,sleeve};
+
+  // The barber cape lies over the shoulder, upper arm and elbow.
+  const drapeGeometry=new THREE.BufferGeometry();
+  const drapeIndex=[];
+  for(let ring=0;ring<drapeRings;ring++)for(let i=0;i<drapeSides;i++){
+    const a=ring*drapeSides+i,b=ring*drapeSides+(i+1)%drapeSides;
+    drapeIndex.push(a,b,a+drapeSides,b,b+drapeSides,a+drapeSides);
+  }
+  drapeGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array((drapeRings+1)*drapeSides*3),3).setUsage(THREE.DynamicDrawUsage));
+  drapeGeometry.setIndex(drapeIndex);
+  const drape=new THREE.Mesh(drapeGeometry,capeCloth);
+  drape.frustumCulled=false;
+  parent.add(drape);
+  return {hand,sleeve,drape};
 }
 const workingPoint=point(0,0,0);
 const along=point(0,0,0);
@@ -131,16 +146,30 @@ const crossA=point(0,0,0);
 const crossB=point(0,0,0);
 const worldFront=point(0,0,1);
 
-// Solve the elbow from the posed wrist and fixed upper- and lower-arm lengths.
-function armElbow(shoulder, wrist, side) {
-  const axis=wrist.clone().sub(shoulder);
-  const upper=176, lower=182;
-  const distance=clamp(axis.length(),30,upper+lower-1);
-  axis.normalize();
-  const center=(upper*upper-lower*lower+distance*distance)/(2*distance);
-  const bend=Math.sqrt(Math.max(0,upper*upper-center*center));
-  const pole=point(side*.71,-.93,.50).projectOnPlane(axis).normalize();
-  return shoulder.clone().addScaledVector(axis,center).addScaledVector(pole,bend);
+function positionDrape(geometry, shoulder, elbow, wrist, side) {
+  const hem=elbow.clone().lerp(wrist,.74);
+  const path=new THREE.CatmullRomCurve3([shoulder,shoulder.clone().lerp(elbow,.55).add(point(side*16,12,8)),elbow,hem],false,'centripetal');
+  const position=geometry.attributes.position;
+  for(let j=0;j<=drapeRings;j++){
+    const t=j/drapeRings;
+    path.getPoint(t,workingPoint);
+    path.getTangent(t,along);
+    crossA.crossVectors(along,worldFront).normalize();
+    crossB.crossVectors(along,crossA).normalize();
+    const radius=112-52*smooth(t/.85)+3*smooth((t-.85)/.15);
+    const depth=(.35+.65*smooth(t*2.2))*(1-.55*smooth((t-.6)/.4));
+    for(let i=0;i<drapeSides;i++){
+      const a=i*2*Math.PI/drapeSides;
+      const fold=depth*(5*Math.sin(5*a+t*5)+3*Math.sin(11*a-t*7)+1.6*Math.sin(19*a+t*3));
+      // Loose cloth hangs below the arm.
+      const sag=9*Math.sin(Math.PI*smooth(t))*Math.max(0,-Math.sin(a));
+      const u=(radius+fold)*Math.cos(a),v=(radius*.86+fold)*Math.sin(a);
+      position.setXYZ(j*drapeSides+i,workingPoint.x+u*crossA.x+v*crossB.x,
+        workingPoint.y+u*crossA.y+v*crossB.y-sag,workingPoint.z+u*crossA.z+v*crossB.z);
+    }
+  }
+  position.needsUpdate=true;
+  geometry.computeVertexNormals();
 }
 
 function positionSleeve(geometry, shoulder, elbow, wrist) {
@@ -152,7 +181,7 @@ function positionSleeve(geometry, shoulder, elbow, wrist) {
     path.getTangent(t,along);
     crossA.crossVectors(along,worldFront).normalize();
     crossB.crossVectors(along,crossA).normalize();
-    const radius=31+13*(1-t)+4*Math.exp(-(((t-.39)/.21)**2));
+    const radius=39+4*(1-t)+1*Math.exp(-(((t-.39)/.21)**2));
     for(let i=0;i<sides;i++){
       const a=i*2*Math.PI/sides;
       const folds=1.6*Math.sin(t*56+3*a)*Math.exp(-(((t-.46)/.21)**2))+.9*Math.sin(7*a+t*12);
@@ -369,8 +398,17 @@ export function createActing(scene, head, surface) {
     {duck:35, sway:19, roll:.12, yaw:.20, guard:.91, asymmetry:.25},
     {duck:18, sway:30, roll:.16, yaw:.28, guard:.84, asymmetry:.40}
   ];
+  // Each arm has its own spring, so one leads, the other follows, and both settle softly.
+  const arms=[0,1].map(()=>({lift:0,liftV:0,reach:0,reachV:0}));
+  const springTo=(arm,key,goal,stiffness,damping,dt)=>{
+    const steps=Math.max(1,Math.ceil(dt/.012)),h=dt/steps;
+    for(let n=0;n<steps;n++){
+      arm[key+'V']+=((goal-arm[key])*stiffness-arm[key+'V']*damping)*h;
+      arm[key]+=arm[key+'V']*h;
+    }
+  };
   const caption=document.querySelector("#reaction-caption");
-  const target=point(0,0,0);
+  const target=point(0,0,0), shoulder=point(0,0,0), elbow=point(0,0,0), sleeveTop=point(0,0,0), sleeveMid=point(0,0,0);
   const up=point(0,0,0);
   const threshold=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
@@ -384,6 +422,7 @@ export function createActing(scene, head, surface) {
     reset(){
       distress=0;age=20;guard=0;sustained=0;lean=0;jaw=0;last=time;pleaAt=-20;caption.hidden=true;voice.stop();
       tears.reset();
+      for(const arm of arms)arm.lift=arm.liftV=arm.reach=arm.reachV=0;
       for(const key of Object.keys(state))state[key]=0;
     },
     react(mouseX, amount, noise=true) {
@@ -394,7 +433,7 @@ export function createActing(scene, head, surface) {
       distress=clamp(distress+.16+amount*.18);
       if(noise)voice.grunt(amount);
     },
-    update(dt, active, touching) {
+    update(dt, active, touching, halfWidth=460) {
       time+=dt;age+=dt;
       distress=clamp(distress+(active ? .205:-.070)*dt);
       if(active && distress>.43 && time-pleaAt>9) {
@@ -432,28 +471,44 @@ export function createActing(scene, head, surface) {
       guard=ease(guard,guardTarget,guardTarget>guard?9:4);
       fingerCurl.value=.49-.36*guard+.07*Math.sin(time*7.8);
       capePose.value.set(side*(energy*.61+guard*.31),.35*guard+.59*energy,time);
-      hands.forEach(({hand,sleeve},i)=>{
+      hands.forEach(({hand,sleeve,drape},i)=>{
         const s=i===0?-1:1;
         const emphasis=1-pose.asymmetry*(s===-side?.08:.38);
-        const raise=guard*emphasis;
-        hand.visible=sleeve.visible=raise>.024;
+        const arm=arms[i], leads=s===-side;
+        const goal=guardTarget*emphasis;
+        // Quick to protect, slower to relax.
+        const rising=goal>arm.lift;
+        springTo(arm,'lift',goal,rising?(leads?150:96):30,rising?(leads?18.5:16):11,dt);
+        springTo(arm,'reach',arm.lift,72,12.5,dt);
+        const raise=clamp(arm.lift,0,1.06);
+        const lag=clamp((arm.lift-arm.reach)*1.5,-.35,.35);
+        const idle=raise*(Math.sin(time*1.7+i*2.1)+.5*Math.sin(time*2.9+i*4.4));
+        hand.visible=sleeve.visible=drape.visible=raise>.024;
         if(!hand.visible)return;
         const towardTool=s===-side;
         const asking=state.pleading;
-        const reach=profile===1&&towardTool?33*raise:profile===2?-11*raise:0;
-        const shield=profile===3&&towardTool?42*raise:0;
-        target.set(s*(262-48*raise-shield*.6),-790+500*raise+reach+15*asking*raise,
-          165+95*raise+shield+8*breath*raise);
-        const shoulder=point(s*(214+9*raise),-606+23*raise,70);
+        const reach=profile===1&&towardTool?26*raise:profile===2?-11*raise:0;
+        const shield=profile===3&&towardTool?30*raise:0;
+        // Everything hangs from the character's own shoulder, so it moves with the body.
+        // On narrow screens the arms fold in front of the chest so the hands stay in view.
+        const tuck=clamp((440-halfWidth)/200);
+        const forward=smooth(raise*3.4), lift=smooth(raise*1.18);
+        const sway=state.x*.35, drop=-state.duck*.25;
+        shoulder.set(s*318+sway,-668+26*raise+drop,-30);
+        elbow.set(s*(330+(92-190*tuck)*raise)+sway,-960+285*lift+drop+4*breath*raise,20+185*forward);
+        target.set(s*(338-(14+206*tuck)*raise-shield*.5*(1-tuck))+sway*1.6,-900+(545-120*tuck)*lift+drop+reach+15*asking*raise,
+          60+(345+60*tuck)*forward+shield+8*breath*raise);
+        target.x+=4*idle;target.y+=5*Math.sin(time*2.3+i*1.7)*raise;
         hand.position.copy(target);
-        hand.rotation.set(-.56+.72*raise,s*(.52-.31*raise),-s*(.24+.18*(1-raise)));
-        if(!towardTool)hand.rotation.y+=s*.25;
-        if(profile===1)hand.rotation.z+=s*.29*raise;
-        if(profile===2)hand.rotation.x+=.32*raise;
-        if(profile===3)hand.rotation.y-=s*.34*raise;
-        up.set(0,-55*handSize,0).applyEuler(hand.rotation).add(hand.position);
-        const elbow=armElbow(shoulder,up,s);
-        positionSleeve(sleeve.geometry,shoulder,elbow,up);
+        // The wrist trails the forearm, then catches up.
+        hand.rotation.set(-.50+.62*raise+.9*lag+.025*idle,s*(.42-.30*raise),s*(.10*raise-.05)+s*.35*lag+.022*idle);
+        if(!towardTool)hand.rotation.y+=s*.16;
+        if(profile===1)hand.rotation.z-=s*.12*raise;
+        if(profile===2)hand.rotation.x+=.16*raise;
+        if(profile===3)hand.rotation.y-=s*.22*raise;
+        up.set(0,-55*hand.scale.y,0).applyEuler(hand.rotation).add(hand.position);
+        positionSleeve(sleeve.geometry,sleeveTop.lerpVectors(elbow,up,.42),sleeveMid.lerpVectors(elbow,up,.7),up);
+        positionDrape(drape.geometry,shoulder,elbow,up,s);
       });
       tears.update(dt,distress,time);
     },
