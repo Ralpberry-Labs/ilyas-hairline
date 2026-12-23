@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import handBinary from './assets/hand.bin';
 import handUV from './assets/hand-uv.bin';
 import handPhoto from './assets/hand-texture.jpg';
-import pleaBytes from './assets/plea.mp3';
+import defaultPlea from './assets/plea.mp3';
+import {reactionVoices, reactionLines} from './voices.js';
 
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const smooth = (value) => {
@@ -50,16 +51,24 @@ const skinPhoto=new THREE.TextureLoader().load(handPhoto);
 skinPhoto.colorSpace=THREE.SRGBColorSpace;
 skinPhoto.flipY=false;
 skinPhoto.anisotropy=4;
+const fingerCurl={value:0};
 const handSkin=new THREE.MeshStandardMaterial({color:0xf5e4d9,roughness:.68});
 handSkin.onBeforeCompile=shader=>{
   shader.uniforms.skinPhoto={value:skinPhoto};
+  shader.uniforms.fingerCurl=fingerCurl;
   shader.vertexShader=`
     attribute vec2 palmUV,dorsalUV;
+    uniform float fingerCurl;
     varying vec2 frontCoords,backCoords;
     varying float surfaceSide;
   `+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     frontCoords=palmUV;backCoords=dorsalUV;surfaceSide=normal.z;
+    float knuckle=40.0-abs(position.x)*0.18;
+    float finger=max(0.0,position.y-knuckle);
+    float bend=fingerCurl*(0.22+0.009*finger);
+    transformed.y-=finger*(1.0-cos(bend));
+    transformed.z+=finger*sin(bend);
   `);
   shader.fragmentShader=`
     uniform sampler2D skinPhoto;
@@ -72,7 +81,7 @@ handSkin.onBeforeCompile=shader=>{
     diffuseColor.rgb*=mix(back,palm,smoothstep(-.23,.34,surfaceSide));
   `);
 };
-const cloth=new THREE.MeshStandardMaterial({color:0x788eaf,roughness:.88,side:THREE.DoubleSide});
+const cloth=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.88,side:THREE.DoubleSide});
 const clothEdge=new THREE.MeshStandardMaterial({color:0x94a7c4,roughness:.78});
 const buttonPearl=new THREE.MeshStandardMaterial({color:0xd5d1c2,roughness:.31,metalness:.05});
 
@@ -101,6 +110,17 @@ function makeHand(parent, mirror) {
   }
   geometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
   geometry.setIndex(indices);
+  const colors=new Float32Array(positions.length);
+  const capeColor=new THREE.Color(0x17363e), shirtColor=new THREE.Color(0x8298ba);
+  for(let j=0;j<=rings;j++){
+    const t=j/rings;
+    for(let i=0;i<sides;i++){
+      const fabric=capeColor.clone().lerp(shirtColor,smooth((t-.26)/.58));
+      fabric.multiplyScalar(.89+.10*Math.sin(i*1.19+t*65));
+      fabric.toArray(colors,(j*sides+i)*3);
+    }
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
   const sleeve=new THREE.Mesh(geometry,cloth);
   sleeve.frustumCulled=false;
   parent.add(sleeve);
@@ -111,6 +131,18 @@ const along=point(0,0,0);
 const crossA=point(0,0,0);
 const crossB=point(0,0,0);
 const worldFront=point(0,0,1);
+
+// Solve the elbow from the posed wrist and fixed upper- and lower-arm lengths.
+function armElbow(shoulder, wrist, side) {
+  const axis=wrist.clone().sub(shoulder);
+  const upper=176, lower=182;
+  const distance=clamp(axis.length(),30,upper+lower-1);
+  axis.normalize();
+  const center=(upper*upper-lower*lower+distance*distance)/(2*distance);
+  const bend=Math.sqrt(Math.max(0,upper*upper-center*center));
+  const pole=point(side*.71,-.93,.50).projectOnPlane(axis).normalize();
+  return shoulder.clone().addScaledVector(axis,center).addScaledVector(pole,bend);
+}
 
 function positionSleeve(geometry, shoulder, elbow, wrist) {
   const path=new THREE.CatmullRomCurve3([shoulder,elbow,wrist.clone().lerp(elbow,.44),wrist],false,'centripetal');
@@ -215,14 +247,24 @@ function createTears(head, surface) {
 }
 
 function createVoice() {
-  let context, buffer, pleaBuffer, playing, muted=false;
+  let context, buffer, pleaBuffer, playing, muted=false, selected=0, started=-1, speech;
+  const decoded=new Map();
+  function loadPlea(){
+    if(!context)return;
+    const index=selected;
+    if(!decoded.has(index)){
+      const bytes=reactionVoices[index]??defaultPlea;
+      decoded.set(index,context.decodeAudioData(bytes.slice().buffer).catch(()=>null));
+    }
+    void decoded.get(index).then(audio=>{if(index===selected)pleaBuffer=audio;});
+  }
   try{muted=localStorage.getItem('ilya-muted')==='1';}catch{}
   function unlock(){
     if(muted)return;
     try {
       if(!context){
         context=new AudioContext();
-        void context.decodeAudioData(pleaBytes.slice().buffer).then(audio=>{pleaBuffer=audio;}).catch(()=>{});
+        loadPlea();
       }
       if(context.state==='suspended')void context.resume().catch(()=>{});
       if(buffer)return;
@@ -252,6 +294,34 @@ function createVoice() {
   return {
     unlock,
     muted:()=>muted,
+    character(index){
+      selected=index;pleaBuffer=null;started=-1;speech=null;
+      playing?.stop();loadPlea();
+    },
+    duration:()=>pleaBuffer?.duration ?? 2.65,
+    stop(){
+      playing?.stop();
+      playing=null;
+      speech=null;
+      started=-1;
+    },
+    mouth(){
+      if(!context || !speech || started<0)return null;
+      const t=context.currentTime-started+.025;
+      if(t>=speech.duration)return {open:0, round:0};
+      const data=speech.getChannelData(0);
+      const middle=Math.round(t*speech.sampleRate);
+      const radius=Math.round(speech.sampleRate*.024);
+      let energy=0, detail=0, previous=0;
+      for(let i=Math.max(0,middle-radius);i<Math.min(data.length,middle+radius);i+=4){
+        energy+=data[i]*data[i];
+        detail+=(data[i]-previous)**2;
+        previous=data[i];
+      }
+      const jaw=clamp((Math.sqrt(energy/(radius*.5))-.012)*7);
+      const sharp=clamp(detail/Math.max(.002,energy)*1.4);
+      return {open:jaw*(1-.52*sharp),round:jaw*clamp(.72-sharp*.68)};
+    },
     toggle(){
       muted=!muted;
       try{localStorage.setItem('ilya-muted',muted?'1':'0');}catch{}
@@ -264,7 +334,8 @@ function createVoice() {
       if(playing)playing.stop();
       const source=context.createBufferSource();
       const level=context.createGain();
-      source.buffer=pleaBuffer;level.gain.value=.85;
+      source.buffer=pleaBuffer;level.gain.value=.91;
+      speech=pleaBuffer;started=context.currentTime;
       source.connect(level).connect(context.destination);
       source.start();
       playing=source;
@@ -290,21 +361,31 @@ export function createActing(scene, head, surface) {
   const tears=createTears(head,surface);
   const voice=createVoice();
   const capePose={value:new THREE.Vector3()};
-  const state={x:0, duck:0, roll:0, tilt:0, yaw:0, wince:0, mouth:0, wet:0, pleading:0};
+  const state={x:0, duck:0, roll:0, tilt:0, yaw:0, wince:0, mouth:0, wet:0, pleading:0, round:0};
   let distress=0, time=0, age=20, last=-10, side=1, guard=0, pleaAt=-20;
+  let sustained=0, lean=0, jaw=0, profile=0, cadence=1.1;
+  const reactions=[
+    {duck:30, sway:24, roll:.19, yaw:.15, guard:1, asymmetry:.50},
+    {duck:14, sway:36, roll:.17, yaw:.36, guard:.73, asymmetry:.66},
+    {duck:35, sway:19, roll:.12, yaw:.20, guard:.91, asymmetry:.25},
+    {duck:18, sway:30, roll:.16, yaw:.28, guard:.84, asymmetry:.40}
+  ];
   const caption=document.querySelector("#reaction-caption");
   const target=point(0,0,0);
   const up=point(0,0,0);
   const threshold=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
     capePose, voice, state,
+    character(index){profile=index;voice.character(index);},
+
     reset(){
-      distress=0;age=20;guard=0;last=time;pleaAt=-20;caption.hidden=true;
+      distress=0;age=20;guard=0;sustained=0;lean=0;jaw=0;last=time;pleaAt=-20;caption.hidden=true;voice.stop();
       tears.reset();
       for(const key of Object.keys(state))state[key]=0;
     },
     react(mouseX, amount, noise=true) {
-      if(time-last<1.02)return;
+      if(time-last<cadence)return;
+      cadence=.94+Math.random()*.75;
       age=0;last=time;
       side=mouseX>6?-1:mouseX<-6?1:-side;
       distress=clamp(distress+.16+amount*.18);
@@ -315,42 +396,60 @@ export function createActing(scene, head, surface) {
       distress=clamp(distress+(active ? .205:-.070)*dt);
       if(active && distress>.43 && time-pleaAt>9) {
         pleaAt=time;
+        caption.textContent=reactionLines[profile];
         caption.hidden=false;
         voice.plea();
       }
       const speaking=time-pleaAt;
-      if(speaking>2.65)caption.hidden=true;
-      state.pleading=(speaking<2.39 ? (1-smooth((speaking-2.02)/.37))*smooth(speaking/.1):0)*Math.min(1,distress+.41);
+      const speechLength=voice.duration();
+      if(speaking>speechLength+.2)caption.hidden=true;
+      state.pleading=(speaking<speechLength ? (1-smooth((speaking-speechLength+.37)/.37))*smooth(speaking/.1):0)*Math.min(1,distress+.41);
 
+      const pose=reactions[profile];
       const motion=threshold?.48:1;
-      const flinch=(smooth(age/.095)*(1-smooth((age-.19)/.67)))*motion;
-      const recover=smooth((age-.34)/.16)*(1-smooth((age-.57)/.41));
-      state.x=side*(29*flinch-4*recover);
-      state.duck=24*flinch+7*recover;
-      state.roll=side*.22*flinch;
-      state.tilt=.12*flinch-.047*recover;
-      state.yaw=side*.24*flinch;
-      state.wince=Math.max(.92*flinch,.22*distress)+(touching?.1:0);
-      state.mouth=Math.max(
-        flinch*(.37+.4*Math.sin(clamp(age/.30)*Math.PI)),
-        state.pleading*(.24+.52*Math.abs(Math.sin(speaking*13.2)) )
-      );
+      const impulse=smooth(age/.135)*(1-smooth((age-.18)/.94))*motion;
+      const ease=(from,to,speed)=>from+(to-from)*(1-Math.exp(-speed*dt));
+      sustained=ease(sustained,active?(.29+.40*distress)*motion:0,active?3.7:2.1);
+      lean=ease(lean,side,active?4:2.5);
+      const energy=Math.max(impulse,sustained);
+      const breath=Math.sin(time*3.0+profile*.9);
+      state.x=lean*(pose.sway*energy+2.7*breath*sustained);
+      state.duck=pose.duck*(.55*sustained+.65*impulse)+2*breath*sustained;
+      state.roll=lean*pose.roll*energy;
+      state.tilt=.10*energy-.026*breath*sustained;
+      state.yaw=lean*pose.yaw*energy;
+      state.wince=Math.max(.94*impulse,.36*sustained+.10*distress)+(touching?.08:0);
+      const speechJaw=voice.mouth();
+      const mutedArticulation=state.pleading*.35*Math.max(0,Math.sin(speaking*11.3+Math.sin(speaking*6)));
+      jaw=ease(jaw,speechJaw===null?mutedArticulation:speechJaw.open,19);
+      state.round=ease(state.round,speechJaw?.round??.24*mutedArticulation,14);
+      state.mouth=Math.max(jaw,.27*impulse+.08*sustained);
       state.wet=distress;
-      const lift=smooth((age-.075)/.24)*(1-smooth((age-.44)/.46));
-      guard+=(lift*motion-guard)*Math.min(1,dt*13);
-      capePose.value.set(side*(flinch*.61+guard*.31),.35*guard+.59*flinch,time);
+      const guardTarget=pose.guard*Math.max(sustained*.87,smooth((age-.10)/.28)*(1-smooth((age-.50)/.60))*motion);
+      guard=ease(guard,guardTarget,guardTarget>guard?9:4);
+      fingerCurl.value=.49-.36*guard+.07*Math.sin(time*7.8);
+      capePose.value.set(side*(energy*.61+guard*.31),.35*guard+.59*energy,time);
       hands.forEach(({hand,sleeve},i)=>{
         const s=i===0?-1:1;
-        const emphasis=.57+.40*(s===side*-1?1:0);
+        const emphasis=1-pose.asymmetry*.8+(s===side*-1?pose.asymmetry*.72:0);
         const raise=guard*emphasis;
         hand.visible=sleeve.visible=raise>.024;
         if(!hand.visible)return;
-        target.set(s*(235-78*raise),-820+467*raise,135+100*raise);
-        const shoulder=point(s*205,-640,18);
-        const elbow=point(s*(270-9*raise),-724-44*raise,165-38*raise);
+        const towardTool=s===-side;
+        const asking=state.pleading;
+        const reach=profile===1&&towardTool?33*raise:profile===2?-11*raise:0;
+        const shield=profile===3&&towardTool?42*raise:0;
+        target.set(s*(232-72*raise-shield),-767+423*raise+reach+15*asking*raise,
+          137+79*raise+shield+8*breath*raise);
+        const shoulder=point(s*(191+9*raise),-606+23*raise,18);
         hand.position.copy(target);
-        hand.rotation.set(-.62+.72*raise,s*(.41-.22*raise),-s*(.25+.20*(1-raise)));
-        up.set(0,-47,-1).applyEuler(hand.rotation).add(hand.position);
+        hand.rotation.set(-.56+.72*raise,s*(.52-.31*raise),-s*(.24+.18*(1-raise)));
+        if(!towardTool)hand.rotation.y+=s*.25;
+        if(profile===1)hand.rotation.z+=s*.29*raise;
+        if(profile===2)hand.rotation.x+=.32*raise;
+        if(profile===3)hand.rotation.y-=s*.34*raise;
+        up.set(0,-45,-1).applyEuler(hand.rotation).add(hand.position);
+        const elbow=armElbow(shoulder,up,s);
         positionSleeve(sleeve.geometry,shoulder,elbow,up);
       });
       tears.update(dt,distress,time);

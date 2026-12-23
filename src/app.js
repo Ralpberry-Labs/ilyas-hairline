@@ -41,7 +41,7 @@ let registered=new Int16Array(Uint8Array.from(atob($("#projection").textContent)
 let fitted=new Int16Array(Uint8Array.from(atob($("#sculpt").textContent),c=>c.charCodeAt(0)).buffer)
 let face,base,style=0,hairs=[],hairMesh,mode='shave',yaw=0,wide,high,mouse=new T.Vector2(),down=false,grab=null,stretch=new V,delta=new V,react=0,blink=0,clock=0
 let turn={value:yaw},look={value:new T.Vector2()},lid={value:0}
-const faceActing={value:new T.Vector2()}
+const faceActing={value:new T.Vector3()}
 const activeCharacter={value:0}
 const characterNames=['Ilya Sutskever','Jeff Bezos','Marc Andreessen','Satya Nadella']
 const characterKeys=['ilya','jeff','marc','satya']
@@ -137,7 +137,7 @@ gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`,
 fragmentShader:`
 uniform sampler2D sheet,roots;
-uniform float turn,lid,activeCharacter;uniform vec2 look,faceActing;
+uniform float turn,lid,activeCharacter;uniform vec2 look;uniform vec3 faceActing;
 varying vec2 F,S,R,opposite;
 varying vec3 P,N,world,undistorted; varying vec4 region;
 float soft(float a,float b,float x){float t=clamp((x-a)/(b-a),0.,1.);return t*t*(3.-2.*t);}
@@ -185,7 +185,7 @@ void main(){
  base*=lighting;
  base+=.042*highlight+vec3(.041,-.017,-.02)*smoothstep(6.,46.,pressure);
  float lipY=379.+.0015*x*x;
- float mouth=soft(53.,18.,b)*soft(185.,0.,abs(z-170.))*faceActing.x;
+ float mouth=soft(53.-12.*faceActing.z,18.,b)*soft(185.,0.,abs(z-170.))*faceActing.x;
  float opening=soft(2.+8.*mouth,1.,abs(y-lipY-3.*mouth));
  base=mix(base,base*vec3(.48,.29,.30),mouth*opening*.74);
  float tearY=y-254.;
@@ -516,6 +516,7 @@ async function switchCharacter(index, incoming){
   fitted=data.fitted;registered=data.registered
   activeSkin.uniforms.sheet.value=data.atlas
   activeCharacter.value=index
+  acting.character(index)
   glasses.visible=index===3
   head.userData.stubble.visible=index===0
   const position=face.geometry.attributes.position
@@ -570,7 +571,7 @@ const aimedAtHair=toolDown && abs(mouse.x-pivot.position.x)<185 && mouse.y>-300 
 acting.update(dt,aimedAtHair,!!grab)
 const expression=acting.state
 blink=max(blink,cl(expression.wince))
-faceActing.value.set(expression.mouth,expression.wet)
+faceActing.value.set(expression.mouth,expression.wet,expression.round)
 pivot.rotation.y+= (yaw+expression.yaw+.026*sin(t*.93)+.011*sin(t*1.72)-pivot.rotation.y)*min(1,dt*8)
 turn.value=pivot.rotation.y
 lid.value=blink
@@ -592,8 +593,9 @@ let b=abs(x),ey=y-261,xx=(b-64)/31
 let dy=(blink*(fitted[i*6+3]+fitted[i*6+4])+smile/9*fitted[i*6+5])/32+brow*g(xx*.75,(y-222)/16)*cl((z-72)/55)
 const jaw=expression.mouth*g(x/57,(y-398)/36)*cl((z-103)/42)
 const innerBrow=expression.pleading*7*g((b-37)/25,(y-224)/14)
-const lipTremor=expression.pleading*1.5*sin(t*38)*g(x/45,(y-388)/14)
-pos.setXYZ(i,x,-y+dy+innerBrow+lipTremor-6*jaw,z+2*jaw)}
+const lipTremor=expression.pleading*.55*sin(t*19)*g(x/45,(y-388)/14)
+const lipRound=expression.round*g(x/54,(y-379)/17)*cl((z-120)/36)
+pos.setXYZ(i,x*(1-.21*lipRound),-y+dy+innerBrow+lipTremor-8*jaw,z+2*jaw+5*lipRound)}
 pos.needsUpdate=true
 razor.visible=over&&mode==='shave';shears.visible=over&&mode==='cut'
 razor.position.set(mouse.x,mouse.y,440);shears.position.set(mouse.x+17,mouse.y-19,440)

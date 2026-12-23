@@ -18,7 +18,7 @@ The trailer shows gameplay captured from the actual WebGL scene. It uses origina
 
 ## Reactions and sharing
 
-Cutting and shaving can make Ilya duck, raise his hands and tear up. The sound control mutes reaction audio. The spoken line uses a synthetic voice.
+Cutting and shaving can make Ilya duck, raise his hands and tear up. The sound control mutes reaction audio. Each character has a different stock synthetic voice; none is a recording or clone of the real person. This is a parody, not affiliated with or endorsed by anyone depicted.
 
 The hand surface is welded and uses a generated palm and dorsal reference sheet matched to the character. The supplied identity photos do not include his hands.
 
