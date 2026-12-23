@@ -1,6 +1,6 @@
 # Ilya’s Hairline
 
-An unofficial WebGL barbershop featuring a 3D likeness of Ilya Sutskever. Shave his hair, trim a wig with scissors, or pull his cheeks and ears to watch them spring back. Use the arrows to rotate the head and **Reset hair** to restore the original style.
+An unofficial WebGL barbershop featuring a 3D likeness of Ilya Sutskever. Shave his hair, beard and eyebrows, trim a wig with scissors, or pull his cheeks and ears to watch them spring back. Use the arrows to rotate the head and **Reset hair** to restore the original style.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ The model is a reconstruction from reference photographs and a generated charact
 
 ## Launch video
 
-The trailer shows gameplay captured from the actual WebGL scene. It uses original synthesized music and sound effects. To regenerate it, install the root dependencies and the separate dependencies in `trailer/`, then run `bash trailer/render.sh` with Chrome, FFmpeg and Python with NumPy installed.
+The launch film is 19 seconds of the real WebGL game, captured frame by frame and set in photographed barbershops, with an original beat. `trailer/` holds the script for the earlier trailer, not this film. Background photos: “Barber Shop” by Anna Tesar, “Dom’s Barber Shop” by CLender and “Alternate View of The Barber Shop” by Sam Howzit (all CC BY 2.0, cropped, blurred and graded), and “barber shop interior Shawnee Town” by Carol M. Highsmith (CC0).
 
 ## Reactions and sharing
 
