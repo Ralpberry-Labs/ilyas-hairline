@@ -1,11 +1,14 @@
 // The character's own arms: jointed photo-skinned hands, shirt sleeves and the cape over them.
 // Everything is posed in "outward" space (x grows away from the head) and mirrored per side.
 import * as THREE from 'three';
-import handBinary from './assets/hand.bin';
+import {unzip} from './pack.js';
+import handPack from './assets/hand.bin';
 import ilyaHand from './assets/hand-ilya.jpg';
 import jeffHand from './assets/hand-jeff.jpg';
 import marcHand from './assets/hand-marc.jpg';
 import satyaHand from './assets/hand-satya.jpg';
+
+const handBinary=await unzip(handPack);
 
 const {sin,cos,abs,floor,min,max,exp,sqrt,PI,random}=Math;
 const clamp=(v,a=0,b=1)=>min(b,max(a,v));
@@ -47,14 +50,16 @@ const rig=(()=>{
 const PHALANX=[2,3,4,6,7,8,10,11,12,14,15,16,18,19,20];
 const handScale=1.5;
 
-const photos=[ilyaHand,jeffHand,marcHand,satyaHand].map(source=>{
-  const photo=new THREE.TextureLoader().load(source);
+const photos=[];
+function handPhoto(index){
+  if(photos[index])return photos[index];
+  const photo=photos[index]=new THREE.TextureLoader().load([ilyaHand,jeffHand,marcHand,satyaHand][index]);
   photo.colorSpace=THREE.SRGBColorSpace;
   photo.flipY=false;
   photo.anisotropy=8;
   return photo;
-});
-const skinPhoto={value:photos[0]};
+}
+const skinPhoto={value:handPhoto(0)};
 
 const photoNormal=`
   // Fine relief from the photo itself, so creases and cloth catch the light.
@@ -464,7 +469,7 @@ export function createArms(scene) {
     arms,
     character(index){
       profile=index;
-      skinPhoto.value=photos[index];
+      skinPhoto.value=handPhoto(index);
       for(const arm of arms){arm.hand.scale.fromArray(build[index]).multiplyScalar(handScale);settle(arm);}
       beat=null;raised=0;
     },

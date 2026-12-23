@@ -4,8 +4,16 @@ import {isShortStyle, styles, styleZoom} from './groom.js'
 import {createActing} from './acting.js'
 import {bindShare, capturePortrait, haircutCell, loadSharedCut} from './share.js'
 import {expression as strandMotion, growBeard, shavedSkin} from './beard.js'
-import ilyaBeard from './assets/beard.bin'
+import {unpackMesh, unzip} from './pack.js'
+import beardPack from './assets/beard.bin'
+import headPack from './assets/head.bin'
+import sculptPack from './assets/sculpt.bin'
+import projectionPack from './assets/calibrated.bin'
+import ilyaSheet from './assets/sheet.webp'
 import ilyaShaved from './assets/shaved.webp'
+const picture=async source=>{const image=new Image;image.src=source;await image.decode();return image}
+const [model,sculpt,projection,ilyaBeard,ilyaPhoto,bareImage]=await Promise.all([
+unpackMesh(headPack,9,257),unpackMesh(sculptPack),unpackMesh(projectionPack),unzip(beardPack),picture(ilyaSheet),picture(ilyaShaved)])
 const $=s=>document.querySelector(s),canvas=$('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,5000),V=T.Vector3,pi=Math.PI,{sin,cos,abs,sqrt,exp,pow,max,min,random:R}=Math,cl=x=>min(1,max(0,x)),mix=(a,b,t)=>a+(b-a)*t,g=(x,y)=>exp(-x*x-y*y)
 cam.position.z=2000
 function group(parent){let o=new T.Group;parent.add(o);return o}
@@ -26,7 +34,6 @@ let k=1;while(k<rows.length-1&&rows[k][0]<y)k++
 let a=rows[k-1],b=rows[k],l=rows[max(0,k-2)],r=rows[min(rows.length-1,k+1)],d=b[0]-a[0],t=cl((y-a[0])/d)
 return a.map((v,i)=>mix(v,b[i],t*t*(3-2*t))+d*t*(1-t)*((1-t)*(b[i]-l[i])/(b[0]-l[0])-t*(r[i]-v)/(r[0]-a[0])))}
 const W=256,H=224
-const model=new Int16Array(Uint8Array.from(atob($('#model').textContent),c=>c.charCodeAt(0)).buffer)
 function surface(a,y){
 let u=cl(.5+a/(2*pi))*W,v=cl((y-53)/438)*H,i=min(W-1,Math.floor(u)),j=min(H-1,Math.floor(v)),k=(i+j*(W+1))*9,l=k+9*(W+1)
 const coord=n=>mix(mix(model[k+n],model[k+n+9],u-i),mix(model[l+n],model[l+n+9],u-i),v-j)/14
@@ -40,8 +47,8 @@ let h=coord(1)
  }
  let calibrated=curve([[53,53],[110,100],[165,150],[261,248],[335,324],[386,379],[468,469],[488,489],[571,574]],h)[1]
  return new V(coord(0),-calibrated,coord(2))}
-let registered=new Int16Array(Uint8Array.from(atob($("#projection").textContent),c=>c.charCodeAt(0)).buffer)
-let fitted=new Int16Array(Uint8Array.from(atob($("#sculpt").textContent),c=>c.charCodeAt(0)).buffer)
+let registered=projection
+let fitted=sculpt
 let face,base,style=0,hairs=[],hairMesh,mode='shave',yaw=0,wide,high,mouse=new T.Vector2(),down=false,grab=null,stretch=new V,delta=new V,react=0,blink=0,clock=0
 let turn={value:yaw},look={value:new T.Vector2()},lid={value:0}
 const faceActing={value:new T.Vector3()}
@@ -52,6 +59,7 @@ const chair=document.querySelector('#characters')
 const chairStatus=document.querySelector('#chair-status')
 const edits=new Map()
 let currentCharacter=0
+let poster=document.querySelector('#poster')
 let initialAssets,activeSkin,beard
 // A grown beard keeps its own cut, so it survives switching chairs and wigs.
 const beards=new Map()
@@ -135,11 +143,8 @@ function skinTexture(image){
  return texture
 }
 async function init(){
-let images=['#ref'].map($)
-const bareImage=new Image;bareImage.src=ilyaShaved
-await Promise.all([...images,bareImage].map(im=>im.decode()))
 function tex(im){let m=new T.Texture(im);m.flipY=false;m.needsUpdate=true;return m}
-let [atlas]=images.map(tex)
+let atlas=tex(ilyaPhoto)
 let skin=activeSkin=new T.ShaderMaterial({
 side:T.DoubleSide,
 uniforms:{...deform,roots:{value:roots},shaved:{value:null},shorn:{value:null},sheet:{value:atlas},turn,look,lid,faceActing,activeCharacter},
@@ -531,21 +536,21 @@ async function switchCharacter(index, incoming){
    const root='characters/'+key+'/'
    const embedded=document.getElementById('guest-'+key)
    const files=embedded?JSON.parse(embedded.textContent):null
-   const url=(filename,type)=>files?'data:'+type+';base64,'+files[filename]:root+filename
+   const url=(filename,type)=>files?'data:'+type+';base64,'+files[filename]:root+filename+'?v='+GUEST_VERSION
    if(!characterCache.has(index)){
     const bytes=async filename=>{
      const response=await fetch(url(filename,'application/octet-stream'),{signal:AbortSignal.timeout(15000)})
      if(!response.ok)throw new Error('Character file unavailable')
      return new Uint8Array(await response.arrayBuffer())
     }
-    const file=async filename=>new Int16Array((await bytes(filename)).buffer)
+    const file=async filename=>unpackMesh(await bytes(filename))
     const picture=async filename=>{
      const response=await fetch(url(filename,filename.endsWith('.webp')?'image/webp':'image/jpeg'),{signal:AbortSignal.timeout(15000)})
      if(!response.ok)throw new Error('Portrait unavailable')
      return createImageBitmap(await response.blob())
     }
     const [fitted,registered,photo,bare,whiskers]=await Promise.all([
-     file('shape.bin'),file('projection.bin'),picture('sheet.jpg'),picture('shaved.webp'),bytes('beard.bin')
+     file('shape.pack'),file('projection.pack'),picture('sheet.jpg'),picture('shaved.webp'),bytes('beard.pack').then(unzip)
     ])
     const atlas=new T.Texture(photo)
     atlas.flipY=false;atlas.needsUpdate=true
@@ -595,6 +600,14 @@ async function switchCharacter(index, incoming){
   if(selection===switchNumber)chair.removeAttribute('aria-busy')
  }
 }
+// Fetch the guests as soon as someone reaches for the picker, so switching feels instant.
+let guestsAhead=false
+function fetchGuests(){
+ if(guestsAhead||location.protocol==='file:')return
+ guestsAhead=true
+ for(const key of characterKeys.slice(1))for(const name of ['shape.pack','projection.pack','beard.pack','shaved.webp','sheet.jpg'])void fetch('characters/'+key+'/'+name+'?v='+GUEST_VERSION).catch(()=>{})
+}
+for(const type of ['pointerenter','pointerdown','focus'])chair.addEventListener(type,fetchGuests)
 chair.onchange=()=>void switchCharacter(Number(chair.value))
 function updateStyleButtons(){
  document.querySelectorAll('#styles button').forEach((button,index)=>button.classList.toggle('on',index===style))
@@ -652,5 +665,6 @@ if(toolDown){
  if(aimedAtHair && clock>1.6)acting.react(mouse.x,mode==='cut'?.63:.35)
 }
 debris=debris.filter(m=>{m.vel.y-=690*dt;m.position.addScaledVector(m.vel,dt);m.rotation.z+=dt*8;if(m.position.y<cam.bottom){scene.remove(m);return false}return true})
-renderer.render(scene,cam);requestAnimationFrame(frame)}
+renderer.render(scene,cam);if(poster){const shown=poster;poster=null;shown.classList.add('done');setTimeout(()=>shown.remove(),400)}
+requestAnimationFrame(frame)}
 init()

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {createArms} from './arms.js';
-import defaultPlea from './assets/plea.mp3';
+import {download} from './pack.js';
 import {reactionVoices, reactionLines} from './voices.js';
 
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
@@ -106,8 +106,7 @@ function createVoice() {
     if(!context)return;
     const index=selected;
     if(!decoded.has(index)){
-      const bytes=reactionVoices[index]??defaultPlea;
-      decoded.set(index,context.decodeAudioData(bytes.slice().buffer).catch(()=>null));
+      decoded.set(index,download(reactionVoices[index]).then(bytes=>context.decodeAudioData(bytes.slice().buffer)).catch(()=>null));
     }
     void decoded.get(index).then(audio=>{if(index===selected)pleaBuffer=audio;});
   }
